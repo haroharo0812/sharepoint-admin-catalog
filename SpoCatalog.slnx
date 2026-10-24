@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SpoCatalog.Core/SpoCatalog.Core.csproj" />
+    <Project Path="src/SpoCatalog.App/SpoCatalog.App.csproj" />
+    <Project Path="src/SpoCatalog.Cli/SpoCatalog.Cli.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SpoCatalog.Tests/SpoCatalog.Tests.csproj" />
+  </Folder>
+</Solution>

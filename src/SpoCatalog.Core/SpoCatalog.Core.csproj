@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>SpoCatalog.Core</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="6.1.7" />
+  </ItemGroup>
+
+  <!-- 2026-10-24 に MS Learn から取った定義の控え。DB が空のときの初期取込に使う (SpoCatalog.exe の export-snapshot で作り直せる) -->
+  <ItemGroup>
+    <EmbeddedResource Include="Data\seed-snapshot.json.gz" LogicalName="SpoCatalog.seed-snapshot.json.gz" Condition="Exists('Data\seed-snapshot.json.gz')" />
+    <EmbeddedResource Include="Data\Schema.sql" LogicalName="SpoCatalog.Schema.sql" />
+  </ItemGroup>
+
+</Project>
