@@ -69,6 +69,7 @@ try
     LocalDb.EnsureInstance(connection);
     var repo = new CatalogRepository(connection);
     repo.EnsureCreated();
+    if (repo.RecoveryMessage is { } recovered) Console.WriteLine(recovered);
     using var client = new HttpLearnClient();
     var sync = new SyncService(repo, client);
     if (sync.SeedIfEmpty()) Console.WriteLine("DB が空だったので同梱の控えを取り込みました。");

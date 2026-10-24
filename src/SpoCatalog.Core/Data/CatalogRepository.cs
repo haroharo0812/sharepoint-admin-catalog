@@ -41,6 +41,11 @@ public sealed partial class CatalogRepository(string connectionString)
 
     // ───────────────────────── データベースの用意
 
+    /// <summary>
+    /// 起動時に DB の用意で特別なことをしたときの説明 (残っていたファイルを接続し直した・退避して作り直した)。何もなければ null。
+    /// </summary>
+    public string? RecoveryMessage { get; private set; }
+
     /// <summary>データベースが無ければ作り、テーブルを用意し、取得元が空なら初期の取得元を入れる。</summary>
     public void EnsureCreated()
     {
@@ -51,11 +56,8 @@ public sealed partial class CatalogRepository(string connectionString)
         using (var master = new SqlConnection(builder.ConnectionString))
         {
             master.Open();
-            using var cmd = master.CreateCommand();
-            cmd.CommandText = "IF DB_ID(@db) IS NULL EXEC(N'CREATE DATABASE ' + @quoted)";
-            cmd.Parameters.AddWithValue("@db", database);
-            cmd.Parameters.AddWithValue("@quoted", "[" + database.Replace("]", "]]") + "]");
-            cmd.ExecuteNonQuery();
+            if (Scalar<int>(master, null, "SELECT CASE WHEN DB_ID(@db) IS NULL THEN 0 ELSE 1 END", ("@db", database)) == 0)
+                RecoveryMessage = CreateOrAttach(master, database);
         }
 
         using var c = Open();
@@ -72,6 +74,61 @@ public sealed partial class CatalogRepository(string connectionString)
             foreach (var s in DefaultSources) SaveSource(c, new SourceDef { Name = s.Name, Kind = s.Kind, Url = s.Url, Enabled = s.Enabled, SortOrder = s.SortOrder, Note = s.Note });
         }
     }
+
+    /// <summary>
+    /// データベースが登録されていないときに作る。
+    /// LocalDB のインスタンスを作り直した (sqllocaldb delete / create など) あとは、登録だけが消えて
+    /// 既定のデータ フォルダーに &lt;DB 名&gt;.mdf が残り、そのままでは CREATE DATABASE が「ファイルがある」で失敗する。
+    /// その場合はまず残ったファイルを接続し直し (定義・履歴をそのまま使う)、接続できなければファイルを退避してから新しく作る。
+    /// ファイルの有無はこのプログラムから見えるときだけ調べる (LocalDB や同じ PC の SQL Server)。
+    /// </summary>
+    private static string? CreateOrAttach(SqlConnection master, string database)
+    {
+        var quoted = "[" + database.Replace("]", "]]") + "]";
+        var dataDir = Scalar<string>(master, null, "SELECT CAST(ISNULL(SERVERPROPERTY('InstanceDefaultDataPath'), '') AS NVARCHAR(4000))");
+        var logDir = Scalar<string>(master, null, "SELECT CAST(ISNULL(SERVERPROPERTY('InstanceDefaultLogPath'), '') AS NVARCHAR(4000))");
+        if (logDir.Length == 0) logDir = dataDir;
+        var mdf = dataDir.Length > 0 ? Path.Combine(dataDir, database + ".mdf") : "";
+        var ldf = logDir.Length > 0 ? Path.Combine(logDir, database + "_log.ldf") : "";
+        string? message = null;
+
+        if (mdf.Length > 0 && File.Exists(mdf))
+        {
+            try
+            {
+                var files = File.Exists(ldf)
+                    ? $"(FILENAME = N'{Sql(mdf)}'), (FILENAME = N'{Sql(ldf)}') FOR ATTACH"
+                    : $"(FILENAME = N'{Sql(mdf)}') FOR ATTACH_REBUILD_LOG";
+                Exec(master, null, $"CREATE DATABASE {quoted} ON {files}");
+                return $"データベースの登録が消えていたため、残っていたファイル {mdf} を接続し直しました (定義と履歴はそのまま使えます)。";
+            }
+            catch (SqlException ex)
+            {
+                // 壊れている・別の SQL Server が使っているなどで接続できない → 消さずに名前を変えて退避する
+                var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+                var moved = new List<string>();
+                foreach (var f in new[] { mdf, ldf }.Where(f => f.Length > 0 && File.Exists(f)))
+                {
+                    var to = f + $".退避-{stamp}";
+                    File.Move(f, to);
+                    moved.Add(to);
+                }
+
+                message = $"残っていたデータベース ファイルを接続できなかったため ({ex.Message})、{string.Join(" と ", moved)} に退避して新しく作りました。";
+            }
+        }
+        else if (ldf.Length > 0 && File.Exists(ldf))
+        {
+            var to = ldf + $".退避-{DateTime.Now:yyyyMMdd-HHmmss}";
+            File.Move(ldf, to);
+            message = $"ログ ファイルだけが残っていたため {to} に退避して新しく作りました。";
+        }
+
+        Exec(master, null, $"CREATE DATABASE {quoted}");
+        return message;
+    }
+
+    private static string Sql(string s) => s.Replace("'", "''");
 
     public static IEnumerable<string> SchemaBatches()
     {

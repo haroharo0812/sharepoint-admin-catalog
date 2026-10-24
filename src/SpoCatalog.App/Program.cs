@@ -81,6 +81,9 @@ internal static class Program
             return 1;
         }
 
+        if (repo.RecoveryMessage is { } recovered && shots is null)
+            MessageBox.Show(recovered, "SharePoint 管理者 機能カタログ", MessageBoxButtons.OK, MessageBoxIcon.Information);
+
         using var main = new MainForm(state);
         main.BindAll();
         if (shots is not null) main.Shown += async (_, _) => await Screenshots.RunAsync(main, state, shots);

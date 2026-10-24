@@ -418,6 +418,70 @@ public sealed class RepositoryTests : IDisposable
         Assert.DoesNotContain(_db.Repo.GetSources(), x => x.Name == "Viva");
     }
 
+    /// <summary>LocalDB のインスタンスを作り直したときと同じ状態 (登録だけ消えてファイルが残る) にする。残ったファイルのパスを返す。</summary>
+    private (string Mdf, string Ldf) Detach()
+    {
+        var b = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(_db.Repo.ConnectionString);
+        var name = b.InitialCatalog;
+        b.InitialCatalog = "master";
+        Microsoft.Data.SqlClient.SqlConnection.ClearAllPools();
+        using var c = new Microsoft.Data.SqlClient.SqlConnection(b.ConnectionString);
+        c.Open();
+        string Path1(int type)
+        {
+            using var q = c.CreateCommand();
+            q.CommandText = $"SELECT physical_name FROM sys.master_files WHERE database_id = DB_ID(N'{name}') AND type = {type}";
+            return (string)q.ExecuteScalar()!;
+        }
+
+        var files = (Path1(0), Path1(1));
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = $"ALTER DATABASE [{name}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; EXEC sp_detach_db N'{name}';";
+        cmd.ExecuteNonQuery();
+        Assert.True(File.Exists(files.Item1));
+        return files;
+    }
+
+    [Fact]
+    public void 登録が消えてファイルだけ残っていたら接続し直して続きから使う()
+    {
+        var sync = new SyncService(_db.Repo, new FakeLearn());
+        sync.ImportSnapshot(new Snapshot { Features = [DiffEngineTests.F("a")] }, VersionKind.Import, "前回までの定義", "tester");
+        Detach();
+
+        var again = new CatalogRepository(_db.Repo.ConnectionString);
+        again.EnsureCreated();
+        Assert.Contains("接続し直しました", again.RecoveryMessage);
+        Assert.Equal((1, 0), again.CountCurrent());
+        Assert.Equal("前回までの定義", Assert.Single(again.GetVersions()).Comment);
+
+        var third = new CatalogRepository(_db.Repo.ConnectionString);
+        third.EnsureCreated();
+        Assert.Null(third.RecoveryMessage);
+    }
+
+    [Fact]
+    public void 残ったファイルが壊れていたら退避して作り直す()
+    {
+        var (mdf, ldf) = Detach();
+        File.WriteAllBytes(mdf, new byte[64 * 1024]);
+        var again = new CatalogRepository(_db.Repo.ConnectionString);
+        try
+        {
+            again.EnsureCreated();
+            Assert.Contains("退避", again.RecoveryMessage);
+            Assert.False(File.Exists(mdf) && new FileInfo(mdf).Length == 64 * 1024);
+            Assert.Equal((0, 0), again.CountCurrent());
+            Assert.Equal(CatalogRepository.DefaultSources.Count, again.GetSources().Count);
+        }
+        finally
+        {
+            foreach (var f in Directory.GetFiles(Path.GetDirectoryName(mdf)!, Path.GetFileName(mdf) + ".退避-*")
+                         .Concat(Directory.GetFiles(Path.GetDirectoryName(ldf)!, Path.GetFileName(ldf) + ".退避-*")))
+                File.Delete(f);
+        }
+    }
+
     [Fact]
     public void 同梱の控えを初回に取り込む()
     {
