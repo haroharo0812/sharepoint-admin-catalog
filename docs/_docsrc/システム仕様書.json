@@ -1,0 +1,3501 @@
+{
+ "system": "SharePoint 管理者 機能カタログ",
+ "doc": "システム仕様書",
+ "subtitle": "SharePoint Online の機能を MS Learn の記事・SPO コマンドレット単位で見渡し、定義を手動で更新して版と履歴を SQL Server に残し、把握状況を記録する Windows アプリ",
+ "out": "../システム仕様書.pdf",
+ "cover": [
+  [
+   "版数",
+   "第 1.0 版"
+  ],
+  [
+   "発行日",
+   "2026-10-25"
+  ],
+  [
+   "対象",
+   "SharePoint 管理者 機能カタログ 1.0.0 (SpoCatalog.exe / spocatalog-cli.exe)"
+  ],
+  [
+   "動作環境",
+   "Windows 10/11・.NET 10 Desktop Runtime・SQL Server Express LocalDB (または SQL Server)"
+  ]
+ ],
+ "history": [
+  [
+   "第 1.0 版",
+   "2026-10-25",
+   "初版"
+  ]
+ ],
+ "chapters": [
+  {
+   "title": "システム概要",
+   "sections": [
+    {
+     "title": "目的",
+     "break": false,
+     "blocks": [
+      {
+       "p": "Microsoft 365 の SharePoint 管理者が、SharePoint Online に関わる機能を MS Learn の記事単位で全部見渡し、各機能を把握したかどうかを記録できるようにする。機能の定義は MS Learn の目次と SharePoint Online 管理シェルのリファレンスから作り、定義の更新は管理者が差分を確認して手動で行う。定義・版・履歴・把握状況は SQL Server に保存する。"
+      }
+     ]
+    },
+    {
+     "title": "対象業務と利用者",
+     "break": false,
+     "blocks": [
+      {
+       "items": [
+        [
+         "対象業務",
+         "SharePoint Online の機能・設定 (コマンドレットのパラメーター) の把握、MS Learn の更新の定期確認、自社での利用状況・設定値の記録"
+        ],
+        [
+         "利用者",
+         "SharePoint 管理者 (1 台の PC で使う想定。利用者の区別はしないが、操作した Windows のユーザー名を実行者として記録する)"
+        ],
+        [
+         "データ量",
+         "同梱の控え: 機能 491 件 (目次 4 本)・コマンドレット 324 個・パラメーター 1,403 個 (README・記録による。2026-10-24 取得時点)"
+        ]
+       ],
+       "head": "項目"
+      }
+     ]
+    },
+    {
+     "title": "範囲",
+     "break": false,
+     "blocks": [
+      {
+       "items": [
+        [
+         "範囲内",
+         "MS Learn の目次 (toc.json) に載った learn.microsoft.com の記事、SharePoint Online 管理シェルのモジュール一覧と各コマンドレットのページの取得・差分計算・手動反映・版管理・履歴・取り消し、把握状況の記録、CSV と控えファイルの書き出し・取込、コマンドライン操作"
+        ],
+        [
+         "範囲外",
+         "Microsoft 365 テナントへの接続・設定の読み書き、自動反映、MS Learn の目次に無い情報 (メッセージ センター・ロードマップ等)、learn.microsoft.com 以外 (support.microsoft.com 等) の記事、日本語訳の作成 (日本語版の内容をそのまま使う)、コマンドレットのリファレンスの日本語版、利用者の認証・権限管理"
+        ]
+       ],
+       "head": "項目"
+      }
+     ]
+    },
+    {
+     "title": "前提",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "Windows で .NET 10 (Desktop Runtime) が動くこと。",
+        "SQL Server Express LocalDB (sqllocaldb.exe) が入っていること。入っていない場合は別の SQL Server を接続文字列で指定する。",
+        "取得時は learn.microsoft.com に HTTPS で接続できること。",
+        "目印 (タグ) は本文に語があることだけを示し、機能の提供条件を断定しない。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "システム構成",
+   "sections": [
+    {
+     "title": "構成図",
+     "break": false,
+     "blocks": [
+      {
+       "diagram": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 760 360\" font-family=\"Yu Gothic UI, Meiryo, sans-serif\" font-size=\"12\">\n<defs><marker id=\"a\" markerWidth=\"8\" markerHeight=\"8\" refX=\"7\" refY=\"4\" orient=\"auto\"><path d=\"M0,0 L8,4 L0,8 z\" fill=\"#52606d\"/></marker></defs>\n<rect x=\"10\" y=\"10\" width=\"520\" height=\"340\" rx=\"8\" fill=\"#f4f6f8\" stroke=\"#9aa5b1\"/>\n<text x=\"22\" y=\"30\" font-weight=\"bold\" fill=\"#323f4b\">利用者の PC (Windows)</text>\n<rect x=\"30\" y=\"45\" width=\"200\" height=\"70\" rx=\"6\" fill=\"#e6edf7\" stroke=\"#4a6fa5\"/>\n<text x=\"130\" y=\"72\" text-anchor=\"middle\" font-weight=\"bold\">SpoCatalog.exe</text><text x=\"130\" y=\"92\" text-anchor=\"middle\">画面版 (WinForms)</text>\n<rect x=\"30\" y=\"135\" width=\"200\" height=\"60\" rx=\"6\" fill=\"#e6edf7\" stroke=\"#4a6fa5\"/>\n<text x=\"130\" y=\"160\" text-anchor=\"middle\" font-weight=\"bold\">spocatalog-cli.exe</text><text x=\"130\" y=\"179\" text-anchor=\"middle\">コマンドライン版</text>\n<rect x=\"270\" y=\"45\" width=\"240\" height=\"150\" rx=\"6\" fill=\"#e8f3ee\" stroke=\"#1b7a5a\"/>\n<text x=\"390\" y=\"68\" text-anchor=\"middle\" font-weight=\"bold\">SpoCatalog.Core.dll</text>\n<text x=\"285\" y=\"92\">Learn: 取得・目次/記事/コマンドレットの解析</text><text x=\"285\" y=\"112\">Sync: 取得の流れ (LearnFetcher)</text>\n<text x=\"285\" y=\"132\">Diff: 差分計算・行の差分</text><text x=\"285\" y=\"152\">Data: CatalogRepository (SQL)</text><text x=\"285\" y=\"172\">Model: 定義・控え (JSON)</text>\n<line x1=\"230\" y1=\"80\" x2=\"268\" y2=\"100\" stroke=\"#52606d\" marker-end=\"url(#a)\"/><line x1=\"230\" y1=\"165\" x2=\"268\" y2=\"150\" stroke=\"#52606d\" marker-end=\"url(#a)\"/>\n<rect x=\"270\" y=\"230\" width=\"240\" height=\"100\" rx=\"6\" fill=\"#fff8e1\" stroke=\"#b08900\"/>\n<text x=\"390\" y=\"252\" text-anchor=\"middle\" font-weight=\"bold\">SQL Server</text><text x=\"390\" y=\"272\" text-anchor=\"middle\">(localdb)\\SpoCatalog / SpoCatalog</text>\n<text x=\"390\" y=\"292\" text-anchor=\"middle\">12 テーブル (定義・版・履歴・取得・把握状況)</text><text x=\"390\" y=\"312\" text-anchor=\"middle\">または接続文字列で指定した SQL Server</text>\n<line x1=\"390\" y1=\"195\" x2=\"390\" y2=\"228\" stroke=\"#52606d\" marker-end=\"url(#a)\"/>\n<rect x=\"30\" y=\"230\" width=\"200\" height=\"100\" rx=\"6\" fill=\"#ffffff\" stroke=\"#9aa5b1\"/>\n<text x=\"130\" y=\"252\" text-anchor=\"middle\" font-weight=\"bold\">ファイル</text><text x=\"130\" y=\"274\" text-anchor=\"middle\">同梱の控え (埋め込み)</text>\n<text x=\"130\" y=\"294\" text-anchor=\"middle\">控えファイル .json.gz</text><text x=\"130\" y=\"314\" text-anchor=\"middle\">CSV・connection.txt</text>\n<line x1=\"268\" y1=\"185\" x2=\"232\" y2=\"240\" stroke=\"#52606d\" marker-end=\"url(#a)\"/>\n<rect x=\"580\" y=\"60\" width=\"170\" height=\"130\" rx=\"8\" fill=\"#eef2f7\" stroke=\"#4a6fa5\"/>\n<text x=\"665\" y=\"85\" text-anchor=\"middle\" font-weight=\"bold\">learn.microsoft.com</text><text x=\"665\" y=\"108\" text-anchor=\"middle\">目次 toc.json (en/ja)</text>\n<text x=\"665\" y=\"128\" text-anchor=\"middle\">記事ページ (en/ja)</text><text x=\"665\" y=\"148\" text-anchor=\"middle\">SPO モジュール一覧</text><text x=\"665\" y=\"168\" text-anchor=\"middle\">コマンドレットのページ</text>\n<line x1=\"512\" y1=\"110\" x2=\"578\" y2=\"115\" stroke=\"#52606d\" marker-end=\"url(#a)\"/><text x=\"545\" y=\"102\" text-anchor=\"middle\" font-size=\"10\">HTTPS GET</text>\n<rect x=\"580\" y=\"230\" width=\"170\" height=\"60\" rx=\"8\" fill=\"#ffffff\" stroke=\"#9aa5b1\" stroke-dasharray=\"4 3\"/>\n<text x=\"665\" y=\"255\" text-anchor=\"middle\">Microsoft 365 テナント</text><text x=\"665\" y=\"275\" text-anchor=\"middle\" fill=\"#7b8794\">接続しない</text>\n</svg>",
+       "cap": "システム構成",
+       "desc": "画面版とコマンドライン版は共通の Core ライブラリを通じて同じ SQL Server の DB を使う。外部へは learn.microsoft.com への HTTPS GET だけを行い、Microsoft 365 テナントには接続しない。"
+      }
+     ]
+    },
+    {
+     "title": "技術スタックと版",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "区分",
+         "内容",
+         "版"
+        ],
+        "rows": [
+         [
+          "言語",
+          "C#",
+          "(.NET 10 SDK の既定。LangVersion 指定なし)"
+         ],
+         [
+          "フレームワーク",
+          ".NET (画面版 net10.0-windows・Core と CLI と試験は net10.0)",
+          "10"
+         ],
+         [
+          "画面",
+          "Windows Forms (UseWindowsForms)・高 DPI は SystemAware",
+          "-"
+         ],
+         [
+          "DB アクセス",
+          "Microsoft.Data.SqlClient (ADO.NET 直書き・SqlBulkCopy)",
+          "6.1.7"
+         ],
+         [
+          "DB",
+          "SQL Server Express LocalDB (sqllocaldb で専用インスタンス作成)",
+          "LocalDB 17.0 で稼働を確認 (sqllocaldb info)"
+         ],
+         [
+          "JSON",
+          "System.Text.Json (列挙は文字列・日本語はエスケープしない)",
+          ".NET 標準"
+         ],
+         [
+          "試験",
+          "xUnit / xunit.runner.visualstudio / Microsoft.NET.Test.Sdk",
+          "2.9.3 / 3.1.4 / 17.14.1"
+         ],
+         [
+          "アプリの版",
+          "SpoCatalog.App・SpoCatalog.Cli の Version",
+          "1.0.0"
+         ]
+        ],
+        "widths": [
+         "30mm",
+         "100mm",
+         "50mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "動作環境",
+     "break": false,
+     "blocks": [
+      {
+       "items": [
+        [
+         "OS",
+         "Windows (WinForms)"
+        ],
+        [
+         "ランタイム",
+         ".NET 10 Desktop Runtime (CLI は .NET 10 Runtime)"
+        ],
+        [
+         "DB",
+         "LocalDB 既定。SQL Server (Express 以上) も可"
+        ],
+        [
+         "ネットワーク",
+         "取得時のみ learn.microsoft.com (HTTPS 443)"
+        ],
+        [
+         "画面",
+         "主画面 1600×960 (最小 1100×700)"
+        ]
+       ],
+       "head": "項目"
+      }
+     ]
+    },
+    {
+     "title": "ソリューション・プロジェクト構成",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "プロジェクト",
+         "出力",
+         "役割"
+        ],
+        "rows": [
+         [
+          "src/SpoCatalog.Core",
+          "SpoCatalog.Core.dll (net10.0)",
+          "定義のモデル・MS Learn の取得と解析・差分計算・SQL Server への保存。Schema.sql と同梱の控え seed-snapshot.json.gz を埋め込みリソースに持つ"
+         ],
+         [
+          "src/SpoCatalog.App",
+          "SpoCatalog.exe (WinExe, net10.0-windows)",
+          "画面版。主画面 6 タブ・ダイアログ・撮影機能"
+         ],
+         [
+          "src/SpoCatalog.Cli",
+          "spocatalog-cli.exe (Exe, net10.0)",
+          "コマンドライン版"
+         ],
+         [
+          "tests/SpoCatalog.Tests",
+          "試験 (xUnit)",
+          "パーサー・差分・DB を使う流れの試験"
+         ]
+        ],
+        "widths": [
+         "42mm",
+         "55mm",
+         "83mm"
+        ]
+       }
+      },
+      {
+       "p": "ソリューション ファイルは SpoCatalog.slnx (src と tests の 2 フォルダー)。"
+      }
+     ]
+    },
+    {
+     "title": "フォルダー構成",
+     "break": false,
+     "blocks": [
+      {
+       "code": "sharepoint-admin-catalog/\n  起動.cmd                 dist が無ければ発行してから SpoCatalog.exe を起動\n  README.md / SpoCatalog.slnx / .gitignore\n  src/SpoCatalog.Core/     Data (CatalogRepository・LocalDb・Records・Schema.sql・seed-snapshot.json.gz)\n                           Diff (DiffEngine・LineDiff)  Learn (LearnClient・LearnHtml・TocParser・CmdletParser・FeatureAnalyzer)\n                           Model (Definitions・Json)  Sync (LearnFetcher・SyncService)\n  src/SpoCatalog.App/      Program・MainForm・AppState・Navigator・Ui・Screenshots・DemoBuilder\n                           Panels (Home・Catalog・Cmdlet・Update・History・Settings)  Controls (DiffViewer・ItemHistoryPanel・NotePanel)\n                           Dialogs (EditFeatureDialog・SmallDialogs)  app.ico\n  src/SpoCatalog.Cli/      Program.cs\n  tests/SpoCatalog.Tests/  ParserTests・DiffEngineTests・DbTests・FakeLearn\n  docs/                    screenshots (画面の PNG)・本書類\n  dist/                    発行先 (git 管理外)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "機能仕様",
+   "sections": [
+    {
+     "title": "機能一覧",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "機能 ID",
+         "機能",
+         "概要"
+        ],
+        "rows": [
+         [
+          "F01",
+          "起動・DB 準備",
+          "接続先を決め、LocalDB インスタンスを作成・起動し、DB が無ければ作る (残ったファイルは接続し直し、だめなら退避)。Schema.sql を流し、取得元が空なら初期の取得元を入れる"
+         ],
+         [
+          "F02",
+          "初期取込",
+          "定義も版も無ければ同梱の控えを取り込み「初期取込」の版 1 を作る"
+         ],
+         [
+          "F03",
+          "定義の読み込み",
+          "現在の定義・把握状況・版・取得 (最新 20 件) を一度に読み、画面はメモリ上で検索・絞り込み"
+         ],
+         [
+          "F04",
+          "ホーム集計",
+          "件数・把握率・要再確認・確認待ち・版のカード、分野別集計、最近更新の記事、最新の版の変更"
+         ],
+         [
+          "F05",
+          "機能の検索・絞り込み",
+          "分類ツリー・語の AND 検索 (本文を含む/含まない)・状態・目印・取得元・最新の版・消えた項目"
+         ],
+         [
+          "F06",
+          "機能の詳細表示",
+          "概要 (見出しの日英対訳・日付の書かれた記述・出てくるコマンドレット)・本文 (検索語の強調)・変更履歴・把握状況"
+         ],
+         [
+          "F07",
+          "機能の手動編集",
+          "日本語の欄と目印・管理者の補足を直し、手動の印を付ける/外す。手動編集の版を作る"
+         ],
+         [
+          "F08",
+          "機能一覧 CSV",
+          "表示中の機能を 17 列の CSV (UTF-8 BOM 付き) に書き出す"
+         ],
+         [
+          "F09",
+          "コマンドレットの検索・詳細",
+          "名前・概要・パラメーターでの検索、動詞・状態で絞り込み、概要・構文・パラメーター・出てくる機能・履歴・把握状況"
+         ],
+         [
+          "F10",
+          "コマンドレットの補足",
+          "管理者の補足を保存し、変われば手動編集の版を作る"
+         ],
+         [
+          "F11",
+          "パラメーター CSV",
+          "表示中のコマンドレットのパラメーターを 7 列の CSV に書き出す"
+         ],
+         [
+          "F12",
+          "MS Learn から取得",
+          "取得元をたどって目次・記事・モジュール一覧・コマンドレットのページを並行して取り、現在の定義と比べて差分を確認待ちとして保存"
+         ],
+         [
+          "F13",
+          "差分の確認・選択",
+          "差分の絞り込み・欄ごとの前後表示・反映する差分の選択 (DB に即時保存)"
+         ],
+         [
+          "F14",
+          "反映",
+          "選んだ差分 (と付随情報のみの差分) を現在値に反映し、版と項目ごとの履歴を作り、要再確認を付ける"
+         ],
+         [
+          "F15",
+          "破棄",
+          "確認待ちの取得を破棄 (定義は変えない)"
+         ],
+         [
+          "F16",
+          "版・履歴の閲覧",
+          "版の一覧 → 項目 → 欄ごとの前後、取得の記録、取得ログ"
+         ],
+         [
+          "F17",
+          "取り消し (巻き戻し)",
+          "履歴 1 行の変わる前の値に戻し、巻き戻しの版を作る"
+         ],
+         [
+          "F18",
+          "把握状況の記録",
+          "状態・重要度・メモ・自社の設定値を保存し、変更履歴を残す。要再確認の印を外す"
+         ],
+         [
+          "F19",
+          "取得元の管理",
+          "取得元の追加・編集・削除・初期の取得元の補充"
+         ],
+         [
+          "F20",
+          "控えファイルの書き出し・取込",
+          "現在の定義を .json.gz/.json に書き出す。控えを取り込んで差分を全部反映し版を作る"
+         ],
+         [
+          "F21",
+          "コマンドライン",
+          "status / fetch / apply / discard / export-snapshot / import-snapshot / parse-page"
+         ],
+         [
+          "F22",
+          "画面撮影",
+          "--shots で各画面を撮る。--demo で撮影用 DB を作り実際の MS Learn から取得し直す"
+         ]
+        ],
+        "widths": [
+         "18mm",
+         "42mm",
+         "120mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "処理概要 (入力・処理・出力・例外)",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ID",
+         "入力",
+         "処理",
+         "出力",
+         "例外"
+        ],
+        "rows": [
+         [
+          "F01",
+          "起動引数・環境変数・connection.txt",
+          "LocalDb.Resolve → EnsureInstance (sqllocaldb info/create/start) → EnsureCreated",
+          "DB とテーブル",
+          "LocalDB が無い・接続不可 → 起動エラーのメッセージ、終了コード 1"
+         ],
+         [
+          "F02",
+          "埋め込みリソース SpoCatalog.seed-snapshot.json.gz",
+          "SyncService.SeedIfEmpty → ImportSnapshot (Seed)",
+          "版 1・全項目の Added 履歴",
+          "控えが無ければ何もしない"
+         ],
+         [
+          "F07",
+          "日本語の欄 4 つ・補足・印を外す欄・理由",
+          "CatalogRepository.SaveManualEdit (変わった欄を ManualFields に追加)",
+          "ManualEdit の版・履歴",
+          "変化なし → 保存しない旨を表示"
+         ],
+         [
+          "F12",
+          "取得の範囲・同時数・取得元",
+          "LearnFetcher.FetchAsync → DiffEngine.Compute → SaveFetched",
+          "UpdateRun (Review / NoChange)・FetchLog・StagedChange",
+          "何も取れない → Failed、中断 → Cancelled、例外 → Failed"
+         ],
+         [
+          "F14",
+          "RunId・コメント・実行者",
+          "ApplyRun (1 トランザクション)。状態が Review 以外は拒否",
+          "DefinitionVersion・ItemHistory・Feature/Cmdlet・AdminNote の要再確認",
+          "Review 以外 → 「反映できません」"
+         ],
+         [
+          "F15",
+          "RunId",
+          "DiscardRun",
+          "RunStatus = Discarded・AppliedBy/At",
+          "-"
+         ],
+         [
+          "F17",
+          "HistoryId・理由",
+          "Revert: BeforeJson の値を書き戻す (BeforeJson が NULL = 追加だった → 消えた扱い)",
+          "Revert の版・履歴",
+          "履歴・戻す値が無い → エラー表示"
+         ],
+         [
+          "F18",
+          "状態・重要度・メモ・設定値・見直した",
+          "SaveNote (UPDATE か INSERT + 履歴 INSERT)",
+          "AdminNote・AdminNoteHistory",
+          "DB エラー → 「保存できませんでした」"
+         ],
+         [
+          "F20",
+          "ファイルパス",
+          "Json.WriteSnapshot / ReadSnapshot → ImportSnapshot (Import)",
+          ".json(.gz)・Import の版",
+          "読めない → 「取り込めませんでした」"
+         ]
+        ],
+        "widths": [
+         "12mm",
+         "38mm",
+         "58mm",
+         "40mm",
+         "32mm"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "画面仕様",
+   "sections": [
+    {
+     "title": "画面一覧",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "画面 ID",
+         "画面",
+         "クラス / ファイル",
+         "役割"
+        ],
+        "rows": [
+         [
+          "G00",
+          "起動中の表示",
+          "SplashForm (Program.cs)",
+          "DB 準備・初回取込・読み込みの進行表示"
+         ],
+         [
+          "G01",
+          "主画面",
+          "MainForm.cs",
+          "6 タブと状態表示。画面間の移動 (INavigator) を実装"
+         ],
+         [
+          "G02",
+          "ホーム",
+          "Panels/HomePanel.cs",
+          "カード・分野別集計・最近の記事・最新の版の変更"
+         ],
+         [
+          "G03",
+          "機能カタログ",
+          "Panels/CatalogPanel.cs",
+          "分類ツリー・一覧・詳細 4 タブ・CSV"
+         ],
+         [
+          "G04",
+          "コマンドレット",
+          "Panels/CmdletPanel.cs",
+          "一覧・詳細 5 タブ・補足・CSV"
+         ],
+         [
+          "G05",
+          "定義の更新 (MS Learn)",
+          "Panels/UpdatePanel.cs",
+          "取得・差分の確認・反映・破棄"
+         ],
+         [
+          "G06",
+          "更新履歴",
+          "Panels/HistoryPanel.cs",
+          "版・取得の記録・項目・差分・取り消し"
+         ],
+         [
+          "G07",
+          "取得元と設定",
+          "Panels/SettingsPanel.cs",
+          "取得元の管理・接続先・控えファイル"
+         ],
+         [
+          "G08",
+          "定義を手で直す",
+          "Dialogs/EditFeatureDialog.cs",
+          "機能の手動編集"
+         ],
+         [
+          "G09",
+          "前の値に戻す",
+          "Dialogs/SmallDialogs.cs (PromptDialog)",
+          "取り消しの理由入力"
+         ],
+         [
+          "G10",
+          "取得ログ",
+          "Dialogs/SmallDialogs.cs (FetchLogDialog)",
+          "取得 1 回のページごとの結果"
+         ],
+         [
+          "G11",
+          "取得元を追加 / 編集",
+          "Dialogs/SmallDialogs.cs (SourceDialog)",
+          "取得元の入力"
+         ],
+         [
+          "部品",
+          "欄ごとの前後表示",
+          "Controls/DiffViewer.cs",
+          "差分の表示 (G05・G06・履歴タブ)"
+         ],
+         [
+          "部品",
+          "項目の変更履歴",
+          "Controls/ItemHistoryPanel.cs",
+          "G03・G04 の変更履歴タブ"
+         ],
+         [
+          "部品",
+          "把握状況",
+          "Controls/NotePanel.cs",
+          "G03・G04 の把握状況・メモタブ"
+         ]
+        ],
+        "widths": [
+         "16mm",
+         "40mm",
+         "62mm",
+         "62mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "画面遷移",
+     "break": false,
+     "blocks": [
+      {
+       "p": "G01 の 6 タブ (G02〜G07) は自由に切り替える。画面間の自動移動は INavigator (ShowFeature / ShowCmdlet / ShowCatalog / ShowUpdate / ShowHistory) で行う。ダイアログ G08〜G11 はモーダル。"
+      },
+      {
+       "table": {
+        "head": [
+         "呼び出し",
+         "契機",
+         "遷移先"
+        ],
+        "rows": [
+         [
+          "ShowFeature(key)",
+          "ホームの最近の記事・最新の版の変更、更新履歴の項目、出てくる機能のダブルクリック",
+          "G03 で該当記事を選択 (絞り込みに合わなければ解除)"
+         ],
+         [
+          "ShowCmdlet(name)",
+          "ホームのカード、出てくるコマンドレット、履歴の項目",
+          "G04 で該当コマンドレットを選択"
+         ],
+         [
+          "ShowCatalog(分類, 状態)",
+          "ホームのカード・分野の行",
+          "G03 を分類・状態で絞り込み"
+         ],
+         [
+          "ShowUpdate()",
+          "ホームのカード「確認待ちの差分」",
+          "G05"
+         ],
+         [
+          "ShowHistory(版)",
+          "ホームのカード「定義の版」、反映の完了",
+          "G06 で版を選択"
+         ]
+        ],
+        "widths": [
+         "40mm",
+         "80mm",
+         "60mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "入力項目の検証規則",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "画面",
+         "項目",
+         "規則"
+        ],
+        "rows": [
+         [
+          "G05",
+          "取得する範囲",
+          "機能・コマンドレットの少なくとも一方が必要"
+         ],
+         [
+          "G05",
+          "同時取得数",
+          "NumericUpDown 1〜12 (処理側でも 1〜12 に丸める)"
+         ],
+         [
+          "G05",
+          "反映の印",
+          "取得失敗・付随情報のみの差分は印を付けられない"
+         ],
+         [
+          "G05",
+          "反映",
+          "確認待ちの取得があるときだけ押せる。確認のメッセージで OK のときだけ実行"
+         ],
+         [
+          "G08",
+          "保存",
+          "変わった欄が 1 つも無ければ保存しない。分類は「 > 」、目印は「・」で区切る (目印は空要素を除く)"
+         ],
+         [
+          "G09",
+          "理由",
+          "自由入力 (空でも可。前後の空白を除く)"
+         ],
+         [
+          "G11",
+          "並び順",
+          "0〜99"
+         ],
+         [
+          "G11",
+          "名前",
+          "DB の一意制約 (UQ_Source_Name)。重複は保存時のエラーとして表示"
+         ],
+         [
+          "G03/G04",
+          "検索語",
+          "空白 (半角・全角) で分割し、大文字小文字を区別しない部分一致の AND"
+         ],
+         [
+          "CLI",
+          "RunId",
+          "整数。省略時はエラー終了 (終了コード 1)"
+         ]
+        ],
+        "widths": [
+         "20mm",
+         "40mm",
+         "120mm"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "データ仕様",
+   "sections": [
+    {
+     "title": "テーブル一覧",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "テーブル",
+         "内容",
+         "列数"
+        ],
+        "rows": [
+         [
+          "SchemaInfo",
+          "テーブル定義の版",
+          "2"
+         ],
+         [
+          "Source",
+          "取得元 (目次とモジュール一覧)",
+          "7"
+         ],
+         [
+          "DefinitionVersion",
+          "定義の版",
+          "10"
+         ],
+         [
+          "UpdateRun",
+          "MS Learn からの取得 1 回分",
+          "13"
+         ],
+         [
+          "FetchLog",
+          "取得のページごとの結果",
+          "6"
+         ],
+         [
+          "StagedChange",
+          "確認待ちの差分 (反映しなかった差分も残る)",
+          "11"
+         ],
+         [
+          "Feature",
+          "機能の定義の現在値 (記事 1 本 = 1 行)",
+          "30"
+         ],
+         [
+          "Cmdlet",
+          "コマンドレットの定義の現在値",
+          "14"
+         ],
+         [
+          "CmdletParameter",
+          "コマンドレットのパラメーター",
+          "6"
+         ],
+         [
+          "ItemHistory",
+          "版ごと・項目ごとの変更履歴",
+          "10"
+         ],
+         [
+          "AdminNote",
+          "管理者の把握状況",
+          "11"
+         ],
+         [
+          "AdminNoteHistory",
+          "把握状況の変更履歴",
+          "7"
+         ]
+        ],
+        "widths": [
+         "45mm",
+         "115mm",
+         "20mm"
+        ]
+       }
+      },
+      {
+       "p": "テーブル定義は src/SpoCatalog.Core/Data/Schema.sql (埋め込みリソース) にあり、起動時に「GO」の行で区切って 1 塊ずつ実行する。どの塊も「無ければ作る」形なので何度流しても同じ結果になる。外部キー制約は定義していない (関係は下の ER のとおりアプリ側で保つ)。"
+      }
+     ]
+    },
+    {
+     "title": "SchemaInfo (テーブル定義の版)",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "既定値",
+         "説明"
+        ],
+        "rows": [
+         [
+          "SchemaVersion",
+          "INT",
+          "NOT NULL",
+          "",
+          "",
+          "テーブル定義の版 (現在 1)"
+         ],
+         [
+          "AppliedAt",
+          "DATETIME2",
+          "NOT NULL",
+          "",
+          "SYSDATETIME()",
+          "定義を流した日時"
+         ]
+        ],
+        "widths": [
+         "36mm",
+         "34mm",
+         "20mm",
+         "12mm",
+         "22mm",
+         "56mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "Source (取得元 (目次とモジュール一覧))",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "既定値",
+         "説明"
+        ],
+        "rows": [
+         [
+          "SourceId",
+          "INT IDENTITY",
+          "NOT NULL",
+          "PK",
+          "",
+          "取得元の ID"
+         ],
+         [
+          "Name",
+          "NVARCHAR(200)",
+          "NOT NULL",
+          "UQ",
+          "",
+          "取得元の名前 (一意)。項目の SourceName と対応"
+         ],
+         [
+          "Kind",
+          "NVARCHAR(20)",
+          "NOT NULL",
+          "",
+          "",
+          "Toc (目次 toc.json) / Module (モジュール一覧)"
+         ],
+         [
+          "Url",
+          "NVARCHAR(1000)",
+          "NOT NULL",
+          "",
+          "",
+          "取得する URL (en-us)"
+         ],
+         [
+          "Enabled",
+          "BIT",
+          "NOT NULL",
+          "",
+          "1",
+          "1 = 取得する"
+         ],
+         [
+          "SortOrder",
+          "INT",
+          "NOT NULL",
+          "",
+          "0",
+          "並び順 (0〜99)。機能の SortOrder の上位桁にもなる"
+         ],
+         [
+          "Note",
+          "NVARCHAR(1000)",
+          "NOT NULL",
+          "",
+          "空文字",
+          "メモ"
+         ]
+        ],
+        "widths": [
+         "36mm",
+         "34mm",
+         "20mm",
+         "12mm",
+         "22mm",
+         "56mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "DefinitionVersion (定義の版)",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "既定値",
+         "説明"
+        ],
+        "rows": [
+         [
+          "VersionId",
+          "INT IDENTITY",
+          "NOT NULL",
+          "PK",
+          "",
+          "版の ID"
+         ],
+         [
+          "VersionNo",
+          "INT",
+          "NOT NULL",
+          "UQ",
+          "",
+          "版番号 (1 から連番・一意)"
+         ],
+         [
+          "CreatedAt",
+          "DATETIME2",
+          "NOT NULL",
+          "",
+          "",
+          "作成日時"
+         ],
+         [
+          "CreatedBy",
+          "NVARCHAR(200)",
+          "NOT NULL",
+          "",
+          "",
+          "実行者 (ドメイン\\ユーザー)"
+         ],
+         [
+          "VersionKind",
+          "NVARCHAR(20)",
+          "NOT NULL",
+          "",
+          "",
+          "LearnSync / Seed / Import / ManualEdit / Revert"
+         ],
+         [
+          "RunId",
+          "INT",
+          "NULL",
+          "",
+          "",
+          "元になった取得 (UpdateRun.RunId)。手動編集・巻き戻しは NULL"
+         ],
+         [
+          "Comment",
+          "NVARCHAR(2000)",
+          "NOT NULL",
+          "",
+          "空文字",
+          "コメント"
+         ],
+         [
+          "AddedCount",
+          "INT",
+          "NOT NULL",
+          "",
+          "0",
+          "追加 (復活を含む) の件数"
+         ],
+         [
+          "ChangedCount",
+          "INT",
+          "NOT NULL",
+          "",
+          "0",
+          "変更の件数"
+         ],
+         [
+          "RemovedCount",
+          "INT",
+          "NOT NULL",
+          "",
+          "0",
+          "削除の件数"
+         ]
+        ],
+        "widths": [
+         "36mm",
+         "34mm",
+         "20mm",
+         "12mm",
+         "22mm",
+         "56mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "UpdateRun (MS Learn からの取得 1 回分)",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "既定値",
+         "説明"
+        ],
+        "rows": [
+         [
+          "RunId",
+          "INT IDENTITY",
+          "NOT NULL",
+          "PK",
+          "",
+          "取得の ID"
+         ],
+         [
+          "StartedAt",
+          "DATETIME2",
+          "NOT NULL",
+          "",
+          "",
+          "開始日時"
+         ],
+         [
+          "FinishedAt",
+          "DATETIME2",
+          "NULL",
+          "",
+          "",
+          "終了日時"
+         ],
+         [
+          "RunStatus",
+          "NVARCHAR(20)",
+          "NOT NULL",
+          "",
+          "",
+          "Fetching / Review / NoChange / Applied / Discarded / Superseded / Failed / Cancelled"
+         ],
+         [
+          "CreatedBy",
+          "NVARCHAR(200)",
+          "NOT NULL",
+          "",
+          "",
+          "実行者"
+         ],
+         [
+          "Options",
+          "NVARCHAR(400)",
+          "NOT NULL",
+          "",
+          "空文字",
+          "取得の範囲 (FetchOptions.Describe の文字列)"
+         ],
+         [
+          "Tried",
+          "INT",
+          "NOT NULL",
+          "",
+          "0",
+          "取得したページ数"
+         ],
+         [
+          "Succeeded",
+          "INT",
+          "NOT NULL",
+          "",
+          "0",
+          "成功したページ数"
+         ],
+         [
+          "FailedCount",
+          "INT",
+          "NOT NULL",
+          "",
+          "0",
+          "失敗したページ数"
+         ],
+         [
+          "Message",
+          "NVARCHAR(MAX)",
+          "NOT NULL",
+          "",
+          "空文字",
+          "取得元のエラーや結果のメッセージ"
+         ],
+         [
+          "VersionId",
+          "INT",
+          "NULL",
+          "",
+          "",
+          "反映で作った版 (DefinitionVersion.VersionId)"
+         ],
+         [
+          "AppliedBy",
+          "NVARCHAR(200)",
+          "NULL",
+          "",
+          "",
+          "反映・破棄した人"
+         ],
+         [
+          "AppliedAt",
+          "DATETIME2",
+          "NULL",
+          "",
+          "",
+          "反映・破棄の日時"
+         ]
+        ],
+        "widths": [
+         "36mm",
+         "34mm",
+         "20mm",
+         "12mm",
+         "22mm",
+         "56mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "FetchLog (取得のページごとの結果)",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "既定値",
+         "説明"
+        ],
+        "rows": [
+         [
+          "RunId",
+          "INT",
+          "NOT NULL",
+          "PK",
+          "",
+          "取得 (UpdateRun.RunId)"
+         ],
+         [
+          "Seq",
+          "INT",
+          "NOT NULL",
+          "PK",
+          "",
+          "取得内の連番"
+         ],
+         [
+          "Url",
+          "NVARCHAR(1000)",
+          "NOT NULL",
+          "",
+          "",
+          "取得した URL"
+         ],
+         [
+          "HttpStatus",
+          "INT",
+          "NOT NULL",
+          "",
+          "",
+          "HTTP 状態 (通信失敗は 0)"
+         ],
+         [
+          "Error",
+          "NVARCHAR(1000)",
+          "NULL",
+          "",
+          "",
+          "エラー (成功は NULL)"
+         ],
+         [
+          "ElapsedMs",
+          "INT",
+          "NOT NULL",
+          "",
+          "",
+          "所要時間 (ミリ秒)"
+         ]
+        ],
+        "widths": [
+         "36mm",
+         "34mm",
+         "20mm",
+         "12mm",
+         "22mm",
+         "56mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "StagedChange (確認待ちの差分 (反映しなかった差分も残る))",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "既定値",
+         "説明"
+        ],
+        "rows": [
+         [
+          "StagedId",
+          "INT IDENTITY",
+          "NOT NULL",
+          "PK",
+          "",
+          "差分の ID"
+         ],
+         [
+          "RunId",
+          "INT",
+          "NOT NULL",
+          "",
+          "",
+          "取得 (UpdateRun.RunId)"
+         ],
+         [
+          "ItemKind",
+          "NVARCHAR(10)",
+          "NOT NULL",
+          "",
+          "",
+          "Feature / Cmdlet"
+         ],
+         [
+          "ItemKey",
+          "NVARCHAR(450)",
+          "NOT NULL",
+          "",
+          "",
+          "機能の URL またはコマンドレット名"
+         ],
+         [
+          "ItemName",
+          "NVARCHAR(500)",
+          "NOT NULL",
+          "",
+          "",
+          "表示名"
+         ],
+         [
+          "ChangeType",
+          "NVARCHAR(20)",
+          "NOT NULL",
+          "",
+          "",
+          "Added / Changed / Removed / Restored / MetaOnly / FetchFailed"
+         ],
+         [
+          "IsMinor",
+          "BIT",
+          "NOT NULL",
+          "",
+          "",
+          "1 = 軽微な欄だけの変化"
+         ],
+         [
+          "FieldsJson",
+          "NVARCHAR(MAX)",
+          "NOT NULL",
+          "",
+          "",
+          "欄ごとの変化 (FieldChange の配列 JSON)"
+         ],
+         [
+          "BeforeJson",
+          "NVARCHAR(MAX)",
+          "NULL",
+          "",
+          "",
+          "項目全体の変わる前 (FeatureDef / CmdletDef の JSON)"
+         ],
+         [
+          "AfterJson",
+          "NVARCHAR(MAX)",
+          "NULL",
+          "",
+          "",
+          "項目全体の変わる後"
+         ],
+         [
+          "Selected",
+          "BIT",
+          "NOT NULL",
+          "",
+          "",
+          "1 = 反映する (既定は追加・変更・削除・復活)"
+         ]
+        ],
+        "widths": [
+         "36mm",
+         "34mm",
+         "20mm",
+         "12mm",
+         "22mm",
+         "56mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "Feature (機能の定義の現在値 (記事 1 本 = 1 行))",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "既定値",
+         "説明"
+        ],
+        "rows": [
+         [
+          "FeatureKey",
+          "NVARCHAR(450)",
+          "NOT NULL",
+          "PK",
+          "",
+          "英語版の正規化 URL (小文字・en-us・末尾の / なし)"
+         ],
+         [
+          "SourceName",
+          "NVARCHAR(200)",
+          "NOT NULL",
+          "",
+          "",
+          "取得元の名前"
+         ],
+         [
+          "SortOrder",
+          "INT",
+          "NOT NULL",
+          "",
+          "",
+          "並び (取得元の並び × 10000 + 目次の順)"
+         ],
+         [
+          "CategoryEn",
+          "NVARCHAR(1000)",
+          "NOT NULL",
+          "",
+          "",
+          "分類 (英語。目次の親を「 > 」で連結)"
+         ],
+         [
+          "CategoryJa",
+          "NVARCHAR(1000)",
+          "NOT NULL",
+          "",
+          "",
+          "分類 (日本語)"
+         ],
+         [
+          "TitleEn",
+          "NVARCHAR(500)",
+          "NOT NULL",
+          "",
+          "",
+          "タイトル (英語)"
+         ],
+         [
+          "TitleJa",
+          "NVARCHAR(500)",
+          "NOT NULL",
+          "",
+          "",
+          "タイトル (日本語)"
+         ],
+         [
+          "DescriptionEn",
+          "NVARCHAR(4000)",
+          "NOT NULL",
+          "",
+          "",
+          "説明 (meta description・英語)"
+         ],
+         [
+          "DescriptionJa",
+          "NVARCHAR(4000)",
+          "NOT NULL",
+          "",
+          "",
+          "説明 (日本語)"
+         ],
+         [
+          "MsDate",
+          "NVARCHAR(10)",
+          "NULL",
+          "",
+          "",
+          "記事の日付 ms.date (yyyy-MM-dd)"
+         ],
+         [
+          "UpdatedAt",
+          "NVARCHAR(10)",
+          "NULL",
+          "",
+          "",
+          "ページの updated_at"
+         ],
+         [
+          "GitCommit",
+          "NVARCHAR(64)",
+          "NULL",
+          "",
+          "",
+          "git_commit_id"
+         ],
+         [
+          "Topic",
+          "NVARCHAR(100)",
+          "NULL",
+          "",
+          "",
+          "ms.topic"
+         ],
+         [
+          "Service",
+          "NVARCHAR(100)",
+          "NULL",
+          "",
+          "",
+          "ms.service"
+         ],
+         [
+          "Subservice",
+          "NVARCHAR(100)",
+          "NULL",
+          "",
+          "",
+          "ms.subservice"
+         ],
+         [
+          "SectionsEnJson",
+          "NVARCHAR(MAX)",
+          "NOT NULL",
+          "",
+          "",
+          "見出し (h2) の配列 JSON (英語)"
+         ],
+         [
+          "SectionsJaJson",
+          "NVARCHAR(MAX)",
+          "NOT NULL",
+          "",
+          "",
+          "見出しの配列 JSON (日本語)"
+         ],
+         [
+          "CmdletsJson",
+          "NVARCHAR(MAX)",
+          "NOT NULL",
+          "",
+          "",
+          "本文に出てくるコマンドレット名の配列 JSON"
+         ],
+         [
+          "TagsJson",
+          "NVARCHAR(MAX)",
+          "NOT NULL",
+          "",
+          "",
+          "目印の配列 JSON"
+         ],
+         [
+          "BodyEn",
+          "NVARCHAR(MAX)",
+          "NOT NULL",
+          "",
+          "",
+          "本文 (英語。見出しは ## / ###、箇条は ・ で始まる行)"
+         ],
+         [
+          "BodyJa",
+          "NVARCHAR(MAX)",
+          "NOT NULL",
+          "",
+          "",
+          "本文 (日本語)"
+         ],
+         [
+          "BodyHash",
+          "NVARCHAR(64)",
+          "NOT NULL",
+          "",
+          "",
+          "英語本文の SHA-256 (16 進小文字)"
+         ],
+         [
+          "FinalUrl",
+          "NVARCHAR(1000)",
+          "NULL",
+          "",
+          "",
+          "転送先 URL (キーと違うとき)"
+         ],
+         [
+          "TocOnly",
+          "BIT",
+          "NOT NULL",
+          "",
+          "",
+          "1 = ページを取れず目次の情報だけ"
+         ],
+         [
+          "ManualFieldsJson",
+          "NVARCHAR(1000)",
+          "NOT NULL",
+          "",
+          "",
+          "手で直した欄名の配列 JSON (TitleJa / DescriptionJa / CategoryJa / Tags)"
+         ],
+         [
+          "AdminSummary",
+          "NVARCHAR(MAX)",
+          "NOT NULL",
+          "",
+          "",
+          "管理者の補足"
+         ],
+         [
+          "IsRemoved",
+          "BIT",
+          "NOT NULL",
+          "",
+          "",
+          "1 = 目次から消えた"
+         ],
+         [
+          "FirstVersionId",
+          "INT",
+          "NOT NULL",
+          "",
+          "",
+          "初めて載った版"
+         ],
+         [
+          "LastChangedVersionId",
+          "INT",
+          "NOT NULL",
+          "",
+          "",
+          "最後に変わった版"
+         ],
+         [
+          "RemovedVersionId",
+          "INT",
+          "NULL",
+          "",
+          "",
+          "消えた版"
+         ]
+        ],
+        "widths": [
+         "36mm",
+         "34mm",
+         "20mm",
+         "12mm",
+         "22mm",
+         "56mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "Cmdlet (コマンドレットの定義の現在値)",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "既定値",
+         "説明"
+        ],
+        "rows": [
+         [
+          "CmdletName",
+          "NVARCHAR(200)",
+          "NOT NULL",
+          "PK",
+          "",
+          "コマンドレット名"
+         ],
+         [
+          "Url",
+          "NVARCHAR(1000)",
+          "NOT NULL",
+          "",
+          "",
+          "リファレンスの URL"
+         ],
+         [
+          "Synopsis",
+          "NVARCHAR(4000)",
+          "NOT NULL",
+          "",
+          "",
+          "概要 (モジュール一覧の表から)"
+         ],
+         [
+          "Description",
+          "NVARCHAR(MAX)",
+          "NOT NULL",
+          "",
+          "",
+          "説明 (meta description)"
+         ],
+         [
+          "UpdatedAt",
+          "NVARCHAR(10)",
+          "NULL",
+          "",
+          "",
+          "ページの更新日"
+         ],
+         [
+          "GitCommit",
+          "NVARCHAR(64)",
+          "NULL",
+          "",
+          "",
+          "git_commit_id"
+         ],
+         [
+          "Syntax",
+          "NVARCHAR(MAX)",
+          "NOT NULL",
+          "",
+          "",
+          "構文 (パラメーター セットごとを空行区切り)"
+         ],
+         [
+          "ParameterCount",
+          "INT",
+          "NOT NULL",
+          "",
+          "",
+          "パラメーター数"
+         ],
+         [
+          "TocOnly",
+          "BIT",
+          "NOT NULL",
+          "",
+          "",
+          "1 = ページを取れず一覧の情報だけ"
+         ],
+         [
+          "AdminSummary",
+          "NVARCHAR(MAX)",
+          "NOT NULL",
+          "",
+          "",
+          "管理者の補足"
+         ],
+         [
+          "IsRemoved",
+          "BIT",
+          "NOT NULL",
+          "",
+          "",
+          "1 = 一覧から消えた"
+         ],
+         [
+          "FirstVersionId",
+          "INT",
+          "NOT NULL",
+          "",
+          "",
+          "初めて載った版"
+         ],
+         [
+          "LastChangedVersionId",
+          "INT",
+          "NOT NULL",
+          "",
+          "",
+          "最後に変わった版"
+         ],
+         [
+          "RemovedVersionId",
+          "INT",
+          "NULL",
+          "",
+          "",
+          "消えた版"
+         ]
+        ],
+        "widths": [
+         "36mm",
+         "34mm",
+         "20mm",
+         "12mm",
+         "22mm",
+         "56mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "CmdletParameter (コマンドレットのパラメーター)",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "既定値",
+         "説明"
+        ],
+        "rows": [
+         [
+          "CmdletName",
+          "NVARCHAR(200)",
+          "NOT NULL",
+          "PK",
+          "",
+          "コマンドレット名 (Cmdlet.CmdletName)"
+         ],
+         [
+          "ParamName",
+          "NVARCHAR(200)",
+          "NOT NULL",
+          "PK",
+          "",
+          "パラメーター名 (- を除く)"
+         ],
+         [
+          "Seq",
+          "INT",
+          "NOT NULL",
+          "",
+          "",
+          "ページ上の順番"
+         ],
+         [
+          "ParamType",
+          "NVARCHAR(400)",
+          "NOT NULL",
+          "",
+          "",
+          "型 (例 System.Boolean)"
+         ],
+         [
+          "IsRequired",
+          "BIT",
+          "NOT NULL",
+          "",
+          "",
+          "1 = いずれかのパラメーター セットで必須"
+         ],
+         [
+          "Description",
+          "NVARCHAR(MAX)",
+          "NOT NULL",
+          "",
+          "",
+          "説明"
+         ]
+        ],
+        "widths": [
+         "36mm",
+         "34mm",
+         "20mm",
+         "12mm",
+         "22mm",
+         "56mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "ItemHistory (版ごと・項目ごとの変更履歴)",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "既定値",
+         "説明"
+        ],
+        "rows": [
+         [
+          "HistoryId",
+          "BIGINT IDENTITY",
+          "NOT NULL",
+          "PK",
+          "",
+          "履歴の ID"
+         ],
+         [
+          "VersionId",
+          "INT",
+          "NOT NULL",
+          "",
+          "",
+          "版 (DefinitionVersion.VersionId)"
+         ],
+         [
+          "ItemKind",
+          "NVARCHAR(10)",
+          "NOT NULL",
+          "",
+          "",
+          "Feature / Cmdlet"
+         ],
+         [
+          "ItemKey",
+          "NVARCHAR(450)",
+          "NOT NULL",
+          "",
+          "",
+          "機能の URL / コマンドレット名"
+         ],
+         [
+          "ItemName",
+          "NVARCHAR(500)",
+          "NOT NULL",
+          "",
+          "",
+          "表示名"
+         ],
+         [
+          "ChangeType",
+          "NVARCHAR(20)",
+          "NOT NULL",
+          "",
+          "",
+          "Added / Changed / Removed / Restored / ManualEdit / Revert"
+         ],
+         [
+          "IsMinor",
+          "BIT",
+          "NOT NULL",
+          "",
+          "",
+          "1 = 軽微"
+         ],
+         [
+          "FieldsJson",
+          "NVARCHAR(MAX)",
+          "NOT NULL",
+          "",
+          "",
+          "欄ごとの変化 (FieldChange 配列 JSON)"
+         ],
+         [
+          "BeforeJson",
+          "NVARCHAR(MAX)",
+          "NULL",
+          "",
+          "",
+          "反映時点の現在値 (項目全体の JSON)"
+         ],
+         [
+          "AfterJson",
+          "NVARCHAR(MAX)",
+          "NULL",
+          "",
+          "",
+          "反映後の値 (削除は NULL)"
+         ]
+        ],
+        "widths": [
+         "36mm",
+         "34mm",
+         "20mm",
+         "12mm",
+         "22mm",
+         "56mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "AdminNote (管理者の把握状況)",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "既定値",
+         "説明"
+        ],
+        "rows": [
+         [
+          "ItemKind",
+          "NVARCHAR(10)",
+          "NOT NULL",
+          "PK",
+          "",
+          "Feature / Cmdlet"
+         ],
+         [
+          "ItemKey",
+          "NVARCHAR(450)",
+          "NOT NULL",
+          "PK",
+          "",
+          "機能の URL / コマンドレット名"
+         ],
+         [
+          "NoteStatus",
+          "NVARCHAR(20)",
+          "NOT NULL",
+          "",
+          "",
+          "Unreviewed / Reviewed / InUse / NotApplicable"
+         ],
+         [
+          "Importance",
+          "NVARCHAR(10)",
+          "NOT NULL",
+          "",
+          "",
+          "High / Normal / Low"
+         ],
+         [
+          "Memo",
+          "NVARCHAR(MAX)",
+          "NOT NULL",
+          "",
+          "",
+          "メモ"
+         ],
+         [
+          "OwnSetting",
+          "NVARCHAR(MAX)",
+          "NOT NULL",
+          "",
+          "",
+          "自社の設定値"
+         ],
+         [
+          "NeedsRecheck",
+          "BIT",
+          "NOT NULL",
+          "",
+          "",
+          "1 = 要再確認"
+         ],
+         [
+          "RecheckReason",
+          "NVARCHAR(1000)",
+          "NOT NULL",
+          "",
+          "",
+          "要再確認の理由 (版 n: … が変わりました)"
+         ],
+         [
+          "ConfirmedAt",
+          "DATETIME2",
+          "NULL",
+          "",
+          "",
+          "確認日時 (未確認以外にした・要再確認を外した時)"
+         ],
+         [
+          "UpdatedAt",
+          "DATETIME2",
+          "NOT NULL",
+          "",
+          "",
+          "更新日時"
+         ],
+         [
+          "UpdatedBy",
+          "NVARCHAR(200)",
+          "NOT NULL",
+          "",
+          "",
+          "更新者"
+         ]
+        ],
+        "widths": [
+         "36mm",
+         "34mm",
+         "20mm",
+         "12mm",
+         "22mm",
+         "56mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "AdminNoteHistory (把握状況の変更履歴)",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "既定値",
+         "説明"
+        ],
+        "rows": [
+         [
+          "NoteHistoryId",
+          "BIGINT IDENTITY",
+          "NOT NULL",
+          "PK",
+          "",
+          "履歴の ID"
+         ],
+         [
+          "ItemKind",
+          "NVARCHAR(10)",
+          "NOT NULL",
+          "",
+          "",
+          "Feature / Cmdlet"
+         ],
+         [
+          "ItemKey",
+          "NVARCHAR(450)",
+          "NOT NULL",
+          "",
+          "",
+          "機能の URL / コマンドレット名"
+         ],
+         [
+          "ChangedAt",
+          "DATETIME2",
+          "NOT NULL",
+          "",
+          "",
+          "変更日時"
+         ],
+         [
+          "ChangedBy",
+          "NVARCHAR(200)",
+          "NOT NULL",
+          "",
+          "",
+          "変更者"
+         ],
+         [
+          "BeforeJson",
+          "NVARCHAR(MAX)",
+          "NULL",
+          "",
+          "",
+          "変更前の AdminNote (JSON。初回は NULL)"
+         ],
+         [
+          "AfterJson",
+          "NVARCHAR(MAX)",
+          "NOT NULL",
+          "",
+          "",
+          "変更後の AdminNote (JSON)"
+         ]
+        ],
+        "widths": [
+         "36mm",
+         "34mm",
+         "20mm",
+         "12mm",
+         "22mm",
+         "56mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "インデックス",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "インデックス",
+         "テーブル",
+         "列"
+        ],
+        "rows": [
+         [
+          "IX_StagedChange_Run",
+          "StagedChange",
+          "RunId"
+         ],
+         [
+          "IX_ItemHistory_Item",
+          "ItemHistory",
+          "ItemKind, ItemKey"
+         ],
+         [
+          "IX_ItemHistory_Version",
+          "ItemHistory",
+          "VersionId"
+         ],
+         [
+          "IX_AdminNoteHistory_Item",
+          "AdminNoteHistory",
+          "ItemKind, ItemKey"
+         ],
+         [
+          "PK / UQ",
+          "各テーブル",
+          "上の表のキー列 (PK = 主キー、UQ = 一意)"
+         ]
+        ],
+        "widths": [
+         "55mm",
+         "45mm",
+         "80mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "ER の関係",
+     "break": false,
+     "blocks": [
+      {
+       "diagram": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 770 400\" font-family=\"Yu Gothic UI, Meiryo, sans-serif\" font-size=\"11\">\n<g fill=\"#e8f3ee\" stroke=\"#1b7a5a\">\n<rect x=\"30\" y=\"20\" width=\"150\" height=\"40\" rx=\"5\"/><rect x=\"30\" y=\"140\" width=\"150\" height=\"40\" rx=\"5\"/><rect x=\"30\" y=\"260\" width=\"150\" height=\"40\" rx=\"5\"/>\n<rect x=\"300\" y=\"20\" width=\"160\" height=\"40\" rx=\"5\"/><rect x=\"300\" y=\"140\" width=\"160\" height=\"40\" rx=\"5\"/><rect x=\"300\" y=\"260\" width=\"160\" height=\"40\" rx=\"5\"/>\n<rect x=\"580\" y=\"20\" width=\"160\" height=\"40\" rx=\"5\"/><rect x=\"580\" y=\"140\" width=\"160\" height=\"40\" rx=\"5\"/><rect x=\"580\" y=\"260\" width=\"160\" height=\"40\" rx=\"5\"/><rect x=\"580\" y=\"350\" width=\"160\" height=\"40\" rx=\"5\"/></g>\n<g text-anchor=\"middle\" font-weight=\"bold\">\n<text x=\"105\" y=\"44\">UpdateRun</text><text x=\"105\" y=\"164\">FetchLog</text><text x=\"105\" y=\"284\">StagedChange</text>\n<text x=\"380\" y=\"44\">DefinitionVersion</text><text x=\"380\" y=\"164\">ItemHistory</text><text x=\"380\" y=\"284\">AdminNote / AdminNoteHistory</text>\n<text x=\"660\" y=\"44\">Feature</text><text x=\"660\" y=\"164\">Cmdlet</text><text x=\"660\" y=\"284\">CmdletParameter</text><text x=\"660\" y=\"374\">Source</text></g>\n<g stroke=\"#52606d\" fill=\"none\">\n<line x1=\"105\" y1=\"60\" x2=\"105\" y2=\"140\"/><path d=\"M30,40 H12 V280 H30\"/><line x1=\"180\" y1=\"40\" x2=\"300\" y2=\"40\"/>\n<line x1=\"380\" y1=\"60\" x2=\"380\" y2=\"140\"/><line x1=\"460\" y1=\"40\" x2=\"580\" y2=\"40\"/><line x1=\"460\" y1=\"55\" x2=\"580\" y2=\"150\"/>\n<line x1=\"460\" y1=\"165\" x2=\"580\" y2=\"165\"/><line x1=\"460\" y1=\"290\" x2=\"580\" y2=\"175\"/>\n<line x1=\"660\" y1=\"180\" x2=\"660\" y2=\"260\"/><path d=\"M740,370 H758 V40 H740\"/></g>\n<g fill=\"#323f4b\">\n<text x=\"112\" y=\"104\">RunId 1:n</text><text x=\"18\" y=\"225\">RunId 1:n</text><text x=\"240\" y=\"34\" text-anchor=\"middle\">VersionId / RunId 1:0..1</text>\n<text x=\"386\" y=\"104\">VersionId 1:n</text><text x=\"520\" y=\"34\" text-anchor=\"middle\">First / LastChanged /</text><text x=\"520\" y=\"76\" text-anchor=\"middle\" font-size=\"10\">RemovedVersionId</text>\n<text x=\"545\" y=\"112\" font-size=\"10\">同上</text><text x=\"520\" y=\"158\" text-anchor=\"middle\" font-size=\"10\">ItemKind+ItemKey</text>\n<text x=\"500\" y=\"256\" font-size=\"10\">ItemKind+ItemKey</text><text x=\"666\" y=\"224\">CmdletName 1:n</text>\n<text x=\"752\" y=\"330\" text-anchor=\"end\" font-size=\"10\">Name = SourceName</text></g>\n</svg>",
+       "cap": "テーブルの関係",
+       "desc": "UpdateRun 1 件に FetchLog と StagedChange が n 件付き、反映すると DefinitionVersion を 1 件作る。ItemHistory は版ごと・項目ごと。Feature/Cmdlet は最初・最後・消えた版を持ち、AdminNote は ItemKind + ItemKey で機能/コマンドレットに対応する (いずれも外部キー制約なし)。"
+      },
+      {
+       "table": {
+        "head": [
+         "親",
+         "子",
+         "対応列",
+         "多重度"
+        ],
+        "rows": [
+         [
+          "UpdateRun",
+          "FetchLog",
+          "RunId",
+          "1 : n"
+         ],
+         [
+          "UpdateRun",
+          "StagedChange",
+          "RunId",
+          "1 : n"
+         ],
+         [
+          "UpdateRun",
+          "DefinitionVersion",
+          "UpdateRun.VersionId / DefinitionVersion.RunId",
+          "1 : 0..1"
+         ],
+         [
+          "DefinitionVersion",
+          "ItemHistory",
+          "VersionId",
+          "1 : n"
+         ],
+         [
+          "DefinitionVersion",
+          "Feature / Cmdlet",
+          "FirstVersionId / LastChangedVersionId / RemovedVersionId",
+          "1 : n"
+         ],
+         [
+          "Cmdlet",
+          "CmdletParameter",
+          "CmdletName",
+          "1 : n"
+         ],
+         [
+          "Source",
+          "Feature",
+          "Source.Name = Feature.SourceName",
+          "1 : n"
+         ],
+         [
+          "Feature / Cmdlet",
+          "AdminNote / AdminNoteHistory / ItemHistory / StagedChange",
+          "ItemKind (Feature / Cmdlet) + ItemKey (FeatureKey / CmdletName)",
+          "1 : 0..1 / n"
+         ]
+        ],
+        "widths": [
+         "35mm",
+         "55mm",
+         "65mm",
+         "25mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "ファイル形式",
+     "break": false,
+     "blocks": [
+      {
+       "h3": "控えファイル (Snapshot。.json または gzip 圧縮の .json.gz)"
+      },
+      {
+       "table": {
+        "head": [
+         "項目",
+         "型",
+         "説明"
+        ],
+        "rows": [
+         [
+          "TakenAt",
+          "文字列",
+          "取得日時 (yyyy-MM-dd HH:mm)"
+         ],
+         [
+          "Features",
+          "FeatureDef[]",
+          "機能 (Feature テーブルの列に対応。Key・SourceName・SortOrder・CategoryEn/Ja・TitleEn/Ja・DescriptionEn/Ja・MsDate・UpdatedAt・GitCommit・Topic・Service・Subservice・SectionsEn/Ja・Cmdlets・Tags・BodyEn/Ja・BodyHash・FinalUrl・ManualFields・AdminSummary・TocOnly・IsRemoved (true のときだけ))"
+         ],
+         [
+          "Cmdlets",
+          "CmdletDef[]",
+          "コマンドレット (Name・Url・Synopsis・Description・UpdatedAt・GitCommit・Syntax・Parameters[Name・Type・Required・Description]・TocOnly・AdminSummary・IsRemoved)"
+         ],
+         [
+          "CompleteSources",
+          "文字列[]",
+          "目次 (一覧) まで取れた取得元。ここに無い取得元の項目は削除と判定しない。書き出し・取込ではクリアする"
+         ],
+         [
+          "FailedKeys / JaFailedKeys / JaSkippedKeys",
+          "文字列[]",
+          "ページ取得失敗 / 日本語版の取得失敗 / 日本語版を取らなかったキー"
+         ],
+         [
+          "IncludesJapanese",
+          "真偽",
+          "日本語版を取ったか"
+         ]
+        ],
+        "widths": [
+         "45mm",
+         "25mm",
+         "110mm"
+        ]
+       }
+      },
+      {
+       "p": "JSON は System.Text.Json (列挙は文字列、null は省略、日本語はエスケープしない)。DB の JSON 列 (SectionsEnJson など・FieldsJson・BeforeJson/AfterJson) も同じ書式である。"
+      },
+      {
+       "h3": "CSV"
+      },
+      {
+       "table": {
+        "head": [
+         "ファイル",
+         "列"
+        ],
+        "rows": [
+         [
+          "機能一覧 CSV",
+          "タイトル (日本語)・タイトル (英語)・分類 (日本語)・分類 (英語)・説明 (日本語)・説明 (英語)・記事の日付・目印・出てくるコマンドレット・把握状況・重要度・メモ・自社の設定値・管理者の補足・URL (日本語)・URL (英語)・状態"
+         ],
+         [
+          "パラメーター CSV",
+          "コマンドレット・概要・パラメーター・型・必須・パラメーターの説明・URL"
+         ]
+        ],
+        "widths": [
+         "40mm",
+         "140mm"
+        ]
+       }
+      },
+      {
+       "p": "どちらも UTF-8 (BOM 付き)、全セルを二重引用符で囲み、引用符は 2 つ重ねる。"
+      },
+      {
+       "h3": "connection.txt"
+      },
+      {
+       "p": "実行ファイルの隣に置く。最初の空でない、# で始まらない行を接続文字列として使う。"
+      }
+     ]
+    },
+    {
+     "title": "保存先",
+     "break": false,
+     "blocks": [
+      {
+       "items": [
+        [
+         "DB",
+         "既定 (localdb)\\SpoCatalog の SpoCatalog (LocalDB の既定データ フォルダーに SpoCatalog.mdf / SpoCatalog_log.ldf)。撮影用は SpoCatalog_Demo、試験用は SpoCatalog_Test_<guid> (試験後に削除)"
+        ],
+        [
+         "同梱の控え",
+         "SpoCatalog.Core.dll の埋め込みリソース SpoCatalog.seed-snapshot.json.gz"
+        ],
+        [
+         "CSV・控えファイル",
+         "保存ダイアログで利用者が選んだ場所"
+        ],
+        [
+         "退避ファイル",
+         "DB 再作成時に接続できなかったファイルは <ファイル名>.退避-yyyyMMdd-HHmmss に名前を変えて残す"
+        ]
+       ],
+       "head": "対象"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "外部インターフェース",
+   "sections": [
+    {
+     "title": "MS Learn (取得先)",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "対象",
+         "URL",
+         "取るもの"
+        ],
+        "rows": [
+         [
+          "目次 (英語)",
+          "取得元の URL (例 https://learn.microsoft.com/en-us/sharepoint/toc.json)",
+          "items の toc_title / href / children を平らにした記事一覧 (分類 = 親の見出しの連結)"
+         ],
+         [
+          "目次 (日本語)",
+          "上の URL の en-us を ja-jp に置換",
+          "日本語のタイトルと分類"
+         ],
+         [
+          "記事 (英語・日本語)",
+          "目次の href を正規化した URL (日本語は ja-jp)",
+          "meta (description・ms.date・updated_at・git_commit_id・ms.topic・ms.service・ms.subservice)、h1 または title、本文 (h1 の後の div.content からフィードバック欄の前まで)"
+         ],
+         [
+          "モジュール一覧",
+          "https://learn.microsoft.com/en-us/powershell/module/microsoft.online.sharepoint.powershell/",
+          "表の行 (名前・リンク・概要)"
+         ],
+         [
+          "コマンドレットのページ",
+          "一覧のリンク先",
+          "meta description・更新日、構文 (pre code.lang-Syntax)、Parameters 節の h3 ごとの説明・Type・Mandatory"
+         ]
+        ],
+        "widths": [
+         "35mm",
+         "70mm",
+         "75mm"
+        ]
+       }
+      },
+      {
+       "items": [
+        [
+         "方式",
+         "HTTPS GET のみ (HttpClient。リダイレクト追従、gzip/deflate/brotli 展開、タイムアウト 45 秒)"
+        ],
+        [
+         "要求ヘッダー",
+         "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) SpoCatalog/1.0 (SharePoint admin catalog; manual refresh)、Accept: text/html,application/xhtml+xml,application/json"
+        ],
+        [
+         "認証",
+         "なし (公開ページ)"
+        ],
+        [
+         "対象外",
+         "learn.microsoft.com 以外を指す目次の項目は数えるだけで取らない"
+        ]
+       ],
+       "head": "項目"
+      }
+     ]
+    },
+    {
+     "title": "コマンドライン引数",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "プログラム",
+         "引数",
+         "内容"
+        ],
+        "rows": [
+         [
+          "SpoCatalog.exe",
+          "(なし)",
+          "通常起動"
+         ],
+         [
+          "SpoCatalog.exe",
+          "--connection \"接続文字列\"",
+          "接続先の指定"
+         ],
+         [
+          "SpoCatalog.exe",
+          "--shots <フォルダー> [--demo]",
+          "画面を撮って終了。--demo は SpoCatalog_Demo を作り直す"
+         ],
+         [
+          "spocatalog-cli.exe",
+          "status",
+          "件数・最新の版・確認待ち (あれば終了コード 2)"
+         ],
+         [
+          "spocatalog-cli.exe",
+          "fetch [--no-ja | --ja-all] [--features-only | --cmdlets-only] [--parallel N] [--max-pages N]",
+          "取得して確認待ちにする (差分あり 2 / 失敗 1)。--max-pages は試験用の上限"
+         ],
+         [
+          "spocatalog-cli.exe",
+          "apply <RunId> [--comment 文]",
+          "反映"
+         ],
+         [
+          "spocatalog-cli.exe",
+          "discard <RunId>",
+          "破棄"
+         ],
+         [
+          "spocatalog-cli.exe",
+          "export-snapshot <path> [--from-db]",
+          "--from-db 無しは DB を使わず初期の取得元から MS Learn を取って書き出す"
+         ],
+         [
+          "spocatalog-cli.exe",
+          "import-snapshot <path> [--comment 文]",
+          "控えの取込"
+         ],
+         [
+          "spocatalog-cli.exe",
+          "parse-page <html>",
+          "記事 HTML の解析結果を表示 (DB 不要)"
+         ],
+         [
+          "共通 (CLI)",
+          "--connection \"接続文字列\"",
+          "接続先"
+         ]
+        ],
+        "widths": [
+         "35mm",
+         "75mm",
+         "70mm"
+        ]
+       }
+      },
+      {
+       "p": "CLI の終了コード: 0 = 正常 (変化なしを含む) / 2 = 確認待ちの差分あり / 1 = 失敗 (例外・不明なコマンド)。"
+      }
+     ]
+    },
+    {
+     "title": "その他の外部連携",
+     "break": false,
+     "blocks": [
+      {
+       "items": [
+        [
+         "sqllocaldb.exe",
+         "info / create / start を子プロセスで実行 (接続先が (localdb)\\名前 で MSSQLLocalDB 以外のとき)"
+        ],
+        [
+         "既定のブラウザー",
+         "Learn で開く・URL のダブルクリック (ShellExecute)"
+        ],
+        [
+         "環境変数",
+         "SPOCATALOG_CONNECTION (接続文字列)、SPOCATALOG_TEST_SERVER (試験用のサーバー)"
+        ]
+       ],
+       "head": "対象"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "処理仕様",
+   "sections": [
+    {
+     "title": "取得 (LearnFetcher)",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "有効な取得元を並び順に処理する。目次ごとに英語の toc.json を取り、TocParser で平らにする (href は相対・/ 始まり・絶対を https://learn.microsoft.com/en-us/... にそろえ、? と # 以降と .md を落とす。同じ URL は 1 回)。最上位が複数ある目次は先頭項目の名前を分類の根にそろえる。",
+        "日本語版も取る設定なら ja-jp の toc.json も取り、URL で対応づける。目次まで取れた取得元を CompleteSources に入れる。",
+        "記事を同時数 (1〜12) で並行して取る。英語版から説明・日付・見出し・本文・本文の SHA-256・出てくるコマンドレット・目印を作る。取れなければ TocOnly とし FailedKeys に入れる。",
+        "日本語版: 「英語版が変わった記事だけ」のとき、前回の本文ハッシュと同じで日本語タイトルがある記事は取らない (JaSkippedKeys)。取れなかったら JaFailedKeys。",
+        "日本語の目次に無い記事は、同じ英語の分類を持つ記事の日本語の分類を借りる。",
+        "コマンドレット: モジュール一覧の表を読み、各ページを並行して取る。一覧が取れない・表が読めなければ取得元のエラーにする。",
+        "全ページの URL・HTTP 状態・エラー・所要時間をログに残す。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "429 と再試行 (HttpLearnClient)",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "HTTP 429 を受けたら、同時に走っている取得もまとめて止める。待ち時間は 15 秒から倍々で最大 2 分 (Retry-After がそれより長ければそれに従う)。同じページは最大 6 回まで取り直す。",
+        "成功すると待ち時間を半分に戻す (15 秒未満なら 0)。",
+        "5xx と通信例外は 1.5 秒 × 回数 待って最大 3 回まで。",
+        "待ち始めると Throttled イベントで画面に待ち秒数を知らせる。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "差分の判定 (DiffEngine)",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "状況",
+         "判定"
+        ],
+        "rows": [
+         [
+          "現在値に無い",
+          "追加 (Added)"
+         ],
+         [
+          "現在値が消えた扱いで再び載った",
+          "復活 (Restored)"
+         ],
+         [
+          "ページが取れず現在値は取れていた",
+          "取得失敗 (FetchFailed)。現在値を残し、反映の対象にしない"
+         ],
+         [
+          "比べる欄が違う",
+          "変更 (Changed)。すべて軽微な欄なら軽微"
+         ],
+         [
+          "比べる欄は同じで付随情報 (並び・更新日・コミット・転送先・service・TocOnly) だけ違う",
+          "付随情報のみ (MetaOnly)。版を作らず反映時に書き換える"
+         ],
+         [
+          "目次まで取れた取得元にあった項目が今回無い",
+          "削除 (Removed)。目次が取れなかった取得元の項目は削除と判定しない"
+         ],
+         [
+          "機能 / コマンドレットを取らなかった",
+          "その種類は比べない"
+         ]
+        ],
+        "widths": [
+         "90mm",
+         "90mm"
+        ]
+       }
+      },
+      {
+       "h3": "機能の比べる欄"
+      },
+      {
+       "table": {
+        "head": [
+         "欄",
+         "表示名",
+         "軽微",
+         "備考"
+        ],
+        "rows": [
+         [
+          "TitleEn",
+          "タイトル (英語)",
+          "",
+          ""
+         ],
+         [
+          "DescriptionEn",
+          "説明 (英語)",
+          "",
+          ""
+         ],
+         [
+          "MsDate",
+          "記事の日付 (ms.date)",
+          "",
+          ""
+         ],
+         [
+          "SectionsEn",
+          "見出し (英語)",
+          "",
+          "行の差分"
+         ],
+         [
+          "Cmdlets",
+          "出てくるコマンドレット",
+          "",
+          "行の差分"
+         ],
+         [
+          "BodyEn",
+          "本文 (英語)",
+          "",
+          "ハッシュと本文で比較・行の差分"
+         ],
+         [
+          "TitleJa / DescriptionJa / SectionsJa / BodyJa",
+          "日本語の各欄",
+          "○",
+          "日本語版を取らなかった・取れなかったときは比べず現在値を引き継ぐ"
+         ],
+         [
+          "CategoryEn",
+          "分類 (英語)",
+          "○",
+          ""
+         ],
+         [
+          "CategoryJa",
+          "分類 (日本語)",
+          "○",
+          "日本語の目次から。無ければ引き継ぐ"
+         ],
+         [
+          "Tags",
+          "目印",
+          "○",
+          ""
+         ],
+         [
+          "Topic",
+          "記事の種類 (ms.topic)",
+          "○",
+          ""
+         ],
+         [
+          "SourceName",
+          "取得元",
+          "○",
+          ""
+         ]
+        ],
+        "widths": [
+         "55mm",
+         "45mm",
+         "12mm",
+         "68mm"
+        ]
+       }
+      },
+      {
+       "ul": [
+        "手で直した欄 (ManualFields) は比べず手の値を残す。ページが取れなかったときは目次から取れる欄 (TitleEn/Ja・CategoryEn/Ja・SourceName) だけ比べる。",
+        "コマンドレットは 概要・説明・構文 (行の差分)・URL (軽微) と、パラメーターの追加・削除・変更 (名前・型・必須・説明を「-名前 [型] 必須\\n説明」の文字列で比較) を比べる。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "反映 (ApplyRun) と要再確認",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "1 トランザクションで行う。取得の状態が Review でなければ拒否する。",
+        "対象は 選ばれた差分 (取得失敗を除く) と 付随情報のみの差分。定義の差分が 1 件以上あれば版を作る (追加 = Added+Restored、変更 = Changed、削除 = Removed の件数)。",
+        "反映時は DB の今の値から 管理者の補足・手で直した欄 を引き継ぐ (取得から反映までの間の手直しを消さない)。削除は消えた扱い (IsRemoved=1・RemovedVersionId) にする。",
+        "項目ごとに ItemHistory (反映時点の現在値と反映後の値) を残す。",
+        "把握状況が未確認以外の項目は NeedsRecheck=1 とし、理由「版 n: (変わった非軽微な欄) が変わりました / 目次から消えました / 再び載りました」を付ける。軽微な変更では付けない。",
+        "UpdateRun を Applied にし、版・反映者・日時を記録する。版を作らなかった場合 (付随情報のみ) も Applied になる。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "取得の状態遷移",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "状態",
+         "意味",
+         "次の状態"
+        ],
+        "rows": [
+         [
+          "Fetching (取得中)",
+          "CreateRun で作成",
+          "Review / NoChange / Failed / Cancelled、別の取得開始で Superseded"
+         ],
+         [
+          "Review (差分の確認待ち)",
+          "定義の差分か付随情報のみの差分がある",
+          "Applied / Discarded、別の取得開始で Superseded"
+         ],
+         [
+          "NoChange (変化なし)",
+          "差分なし",
+          "(終端)"
+         ],
+         [
+          "Applied (反映済み)",
+          "ApplyRun 完了",
+          "(終端)"
+         ],
+         [
+          "Discarded (破棄)",
+          "DiscardRun",
+          "(終端)"
+         ],
+         [
+          "Superseded (破棄 (新しい取得あり))",
+          "新しい取得を始めたとき Review / Fetching だったもの",
+          "(終端。古い差分で現在値を巻き戻さない)"
+         ],
+         [
+          "Failed (失敗) / Cancelled (中断)",
+          "何も取れない・例外 / 利用者の中断",
+          "(終端)"
+         ]
+        ],
+        "widths": [
+         "50mm",
+         "70mm",
+         "60mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "その他の規則",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "手動編集 (SaveManualEdit): 変わった欄を ManualFields に足し、印を外す欄は除く。変化が無ければ版を作らない。コマンドレットの補足 (SaveCmdletSummary) も同様。",
+        "巻き戻し (Revert): ItemHistory の BeforeJson を書き戻す。BeforeJson が無い (追加だった) なら消えた扱いにする。Revert の版 (変更 1) と履歴を作る。",
+        "把握状況 (SaveNote): 状態を未確認以外に変えたか、要再確認を外したときに ConfirmedAt を記録する。NeedsRecheck が 0 なら理由を空にする。保存ごとに AdminNoteHistory に前後を残す。",
+        "初期取込・控えの取込 (ImportSnapshot): 取得と同じ差分を作り、全件を選んだまま ApplyRun する。控えファイルの取込では CompleteSources を空にし、ファイルに無い項目を削除にしない。",
+        "目印: 英語のタイトル + 説明 + 本文に 14 種の正規表現のいずれかが当たれば付ける (付録 A は機能説明書を参照)。",
+        "出てくるコマンドレット: 本文中の「動詞-SPO名詞」の形 (正規表現 \\b[A-Z][a-z]+-SPO[A-Za-z0-9]+\\b) を出てきた順に重複なく。",
+        "日付の書かれた記述: 月名 + 年、yyyy-MM-dd、Q1 2026、early/mid/late 2026 などを含む本文の行 (見出しを除く)。",
+        "行の差分 (LineDiff): 前後の共通行を落としてから最長共通部分列で比べる。表が 400 万セルを超えるときは残りを全削除 + 全追加とみなす。表示は変わった行の前後 2 行を残して畳む。",
+        "ホームの分野: 分類の 2 階層目まで。把握率 = (件数 − 未確認) ÷ 件数。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "非機能要件",
+   "sections": [
+    {
+     "title": "性能",
+     "break": false,
+     "blocks": [
+      {
+       "items": [
+        [
+         "取得",
+         "全部で約 1,300 ページ (1〜3 分。README)。既定の同時取得数 4、日本語版は英語版が変わった記事だけ取ることで普段は約 850 ページ"
+        ],
+        [
+         "画面",
+         "定義は起動時に一度に読み、検索・絞り込みはメモリ上で行う。本文・履歴・把握状況は開いたタブだけ読み込む。一覧は描画を止めて一括で入れ替える"
+        ],
+        [
+         "保存",
+         "取得ログと差分は SqlBulkCopy で一括挿入"
+        ],
+        [
+         "起動",
+         "定義全体 (本文を含む) を読むため、環境によっては主画面が開くまで数十秒〜数分かかる (本書作成時の実測で数分)"
+        ]
+       ],
+       "head": "項目"
+      }
+     ]
+    },
+    {
+     "title": "セキュリティ",
+     "break": false,
+     "blocks": [
+      {
+       "items": [
+        [
+         "認証・権限",
+         "アプリ独自の認証は無い。DB へは接続文字列の方法 (既定は Windows 統合認証) で接続する"
+        ],
+        [
+         "外部接続",
+         "learn.microsoft.com への HTTPS GET だけ。テナントには接続しない"
+        ],
+        [
+         "SQL",
+         "値はすべてパラメーター化して渡す。DB 名を組み込む DDL は [] で囲み ] を二重化する"
+        ],
+        [
+         "秘密情報",
+         "接続文字列を画面に出すときは Password / Pwd の値を **** に置き換える。資格情報は保存しない"
+        ],
+        [
+         "入力の扱い",
+         "取得した HTML は正規表現でテキストにするだけで実行しない。画面は RichTextBox の読み取り専用表示"
+        ]
+       ],
+       "head": "項目"
+      }
+     ]
+    },
+    {
+     "title": "ログ・エラー処理・可用性",
+     "break": false,
+     "blocks": [
+      {
+       "items": [
+        [
+         "取得の記録",
+         "取得ごとに UpdateRun と URL ごとの FetchLog を DB に残す (失敗・中断・破棄も残る)"
+        ],
+        [
+         "変更の記録",
+         "定義の変更は必ず版と ItemHistory、把握状況は AdminNoteHistory に残す"
+        ],
+        [
+         "エラー表示",
+         "画面はメッセージ ボックス、CLI は標準エラーに「失敗しました: …」と終了コード 1"
+        ],
+        [
+         "一貫性",
+         "定義を書き換える処理 (反映・手動編集・巻き戻し・把握状況) はトランザクションで行う"
+        ],
+        [
+         "障害時",
+         "目次が取れなかった取得元の項目は削除しない。ページが取れなかった項目は現在値を残す。DB の登録が消えた場合はファイルを接続し直す / 退避して作り直す"
+        ],
+        [
+         "ファイルログ",
+         "ファイルへのログ出力は無い"
+        ]
+       ],
+       "head": "項目"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "設定",
+   "sections": [
+    {
+     "title": "設定項目",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "項目",
+         "場所",
+         "既定値",
+         "説明"
+        ],
+        "rows": [
+         [
+          "接続文字列",
+          "--connection > 環境変数 SPOCATALOG_CONNECTION > dist\\connection.txt > 既定",
+          "Server=(localdb)\\SpoCatalog;Database=SpoCatalog;Integrated Security=true;TrustServerCertificate=true;Connect Timeout=60",
+          "保存先の SQL Server"
+         ],
+         [
+          "取得元",
+          "DB の Source テーブル (画面で編集)",
+          "初期の 5 件",
+          "取得する目次とモジュール一覧"
+         ],
+         [
+          "取得の範囲",
+          "画面のチェック / CLI のオプション (保存しない)",
+          "機能・コマンドレット・日本語版 (変わった記事だけ)・同時 4",
+          "1 回の取得の範囲"
+         ],
+         [
+          "試験用サーバー",
+          "環境変数 SPOCATALOG_TEST_SERVER",
+          "(localdb)\\SpoCatalog",
+          "試験の使い捨て DB を作るサーバー"
+         ]
+        ],
+        "widths": [
+         "28mm",
+         "52mm",
+         "60mm",
+         "40mm"
+        ]
+       }
+      },
+      {
+       "p": "設定ファイル (appsettings 等) は無い。接続文字列に資格情報を書く場合、本書には値を記さない。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "ビルド・配置・運用",
+   "sections": [
+    {
+     "title": "ビルドと発行",
+     "break": false,
+     "blocks": [
+      {
+       "code": "dotnet publish src\\SpoCatalog.App -c Release -o dist\ndotnet publish src\\SpoCatalog.Cli -c Release -o dist\n(起動.cmd は dist\\SpoCatalog.exe が無いときにこの 2 つを実行してから起動する)"
+      },
+      {
+       "p": "発行はフレームワーク依存 (自己完結の指定なし)。インストーラーは無く、dist フォルダーをそのまま使う。"
+      }
+     ]
+    },
+    {
+     "title": "起動・運用",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "起動: 起動.cmd または dist\\SpoCatalog.exe。CLI は dist\\spocatalog-cli.exe。",
+        "定期確認: spocatalog-cli fetch をタスク スケジューラーで実行し、終了コード 2 (差分あり) なら画面で確認して反映する。反映は必ず人が行う。",
+        "日本語訳だけの修正は「英語版が変わった記事だけ」では拾えないため、ときどき日本語版をすべて取り直す (CLI は --ja-all、画面は印を外す)。",
+        "撮影: SpoCatalog.exe --shots <フォルダー> --demo (撮影用 DB SpoCatalog_Demo を作り直す。通常の DB には触れない)。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "バックアップ",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "DB のバックアップは SQL Server の通常の方法 (BACKUP DATABASE や mdf/ldf のコピー) で行う。アプリにバックアップ機能は無い。",
+        "定義だけなら「現在の定義を控えファイルに書き出す…」または spocatalog-cli export-snapshot <path> --from-db で控えを残せる (把握状況と履歴は含まない)。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "テスト",
+   "sections": [
+    {
+     "title": "テストの種類と件数",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "クラス (ファイル)",
+         "種類",
+         "件数",
+         "主な内容"
+        ],
+        "rows": [
+         [
+          "TocParserTests (ParserTests.cs)",
+          "単体",
+          "Fact 5 + Theory 3 ケース",
+          "相対/絶対/外部リンクの正規化、最上位の分類、複数の最上位、重複、正規形、言語差し替え"
+         ],
+         [
+          "LearnHtmlTests (ParserTests.cs)",
+          "単体",
+          "Fact 5 + Theory 3 ケース",
+          "メタ情報・本文・見出し、作成者欄等を含めない、箇条・表・pre、wbr、日付、ゼロ幅空白"
+         ],
+         [
+          "CmdletParserTests (ParserTests.cs)",
+          "単体",
+          "3",
+          "モジュールの表、パラメーターの名前・型・必須・説明、節が無い場合"
+         ],
+         [
+          "FeatureAnalyzerTests (ParserTests.cs)",
+          "単体",
+          "3",
+          "目印、コマンドレットの抽出順、日付のある行"
+         ],
+         [
+          "LineDiffTests (ParserTests.cs)",
+          "単体",
+          "3",
+          "追加・削除・同じ行、空から/空へ、大きな表"
+         ],
+         [
+          "DiffEngineTests",
+          "単体",
+          "13",
+          "同じ・追加/変更/削除・目次が取れない・ページが取れない・日本語を取らない・軽微・手動の欄・付随情報・復活・二重削除・パラメーター・一覧が取れない・機能を取らない"
+         ],
+         [
+          "SyncFlowTests (DbTests.cs)",
+          "結合 (DB + 偽の Learn)",
+          "17",
+          "初回取得 → 版 1、変化なし、選んで反映と履歴、復活、目次失敗、ページ失敗、日本語の取得条件、軽微、要再確認、手動の欄の保護、反映前の手直し、巻き戻し、古い取得の無効化、破棄、パラメーター追加、付随情報のみ"
+         ],
+         [
+          "RepositoryTests (DbTests.cs)",
+          "結合 (DB)",
+          "6",
+          "テーブル作成の冪等性と初期の取得元、取得元のホスト、ファイルだけ残った DB の再接続・退避、同梱の控えの取込、控えの書き出しと取込"
+         ]
+        ],
+        "widths": [
+         "48mm",
+         "28mm",
+         "32mm",
+         "72mm"
+        ]
+       }
+      },
+      {
+       "p": "合計: [Fact] 55 件 + [Theory] 2 件 (各 InlineData 3 件) = テスト ケース 61 件。補助として FakeLearn (通信しない ILearnClient) と LearnPages (試験用の HTML・目次の生成) を持つ。"
+      }
+     ]
+    },
+    {
+     "title": "実行方法",
+     "break": false,
+     "blocks": [
+      {
+       "code": "dotnet test tests/SpoCatalog.Tests"
+      },
+      {
+       "p": "DB を使う試験は (localdb)\\SpoCatalog に使い捨てのデータベース SpoCatalog_Test_<guid> を作り、終わると削除する。サーバーは環境変数 SPOCATALOG_TEST_SERVER で変更できる。通信は行わない (FakeLearn)。本書作成時には試験を実行していない (件数はコードから数えた)。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "制約事項・既知の課題",
+   "sections": [
+    {
+     "title": "制約事項",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "MS Learn のページの形 (div.content・meta 名・Parameters 節の書式・モジュール一覧の表) に依存して解析する。形が変わると取れなくなるため、parse-page で確認できるようにしている。",
+        "目印は語の有無だけで、提供条件 (ライセンス・地域・プレビュー状態) を断定しない。",
+        "日本語の欄は MS Learn の日本語版 (機械翻訳を含む) をそのまま使う。コマンドレットは英語のみ。",
+        "「日本語版は英語版が変わった記事だけ」では、日本語訳だけの修正を拾えない。",
+        "目次のうち learn.microsoft.com 以外を指す項目は取れない。記録では既知の 404 が 1 件ある (Use home site template)。",
+        "利用者の認証・権限の区別は無く、実行者は Windows のユーザー名を記録するだけ。",
+        "外部キー制約は無く、関係の整合はアプリ側で保つ。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "既知の課題",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "起動時に定義全体 (本文を含む) を読むため、件数が多い環境では主画面が開くまで時間がかかる (本書作成時の撮影で数分を要した)。",
+        "MS Learn は短時間に多く取ると 429 を返し続けることがある (記録では約 2,300 ページで 15 分程度)。自動で待つが、その間取得が長引く。",
+        "--shots の撮影は画面から写し取る (CopyFromScreen) ため、ウィンドウの外側の領域がわずかに写り込むことがある。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "ソースファイル一覧",
+   "appendix": true,
+   "sections": [
+    {
+     "title": "SpoCatalog.Core",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ファイル",
+         "行数",
+         "役割"
+        ],
+        "rows": [
+         [
+          "Data/CatalogRepository.cs",
+          "958",
+          "SQL Server への保存 (DB 準備・取得元・定義の読み書き・取得・反映・手動編集・巻き戻し・版と履歴・把握状況)"
+         ],
+         [
+          "Data/LocalDb.cs",
+          "78",
+          "接続先の決定と LocalDB インスタンスの作成・起動"
+         ],
+         [
+          "Data/Records.cs",
+          "184",
+          "版・取得・差分・履歴・把握状況のレコードと列挙、日本語の表示名 (Labels)"
+         ],
+         [
+          "Data/Schema.sql",
+          "216",
+          "テーブル定義 (埋め込み)"
+         ],
+         [
+          "Data/seed-snapshot.json.gz",
+          "-",
+          "同梱の控え (埋め込み)"
+         ],
+         [
+          "Diff/DiffEngine.cs",
+          "339",
+          "現在値と取得結果の差分計算"
+         ],
+         [
+          "Diff/LineDiff.cs",
+          "97",
+          "行単位の差分 (最長共通部分列)"
+         ],
+         [
+          "Learn/LearnClient.cs",
+          "145",
+          "MS Learn からの取得 (429 待ち・再試行)"
+         ],
+         [
+          "Learn/LearnHtml.cs",
+          "255",
+          "記事ページの解析 (meta・本文・見出し)"
+         ],
+         [
+          "Learn/TocParser.cs",
+          "110",
+          "目次 toc.json の解析と URL の正規化"
+         ],
+         [
+          "Learn/CmdletParser.cs",
+          "120",
+          "モジュール一覧とコマンドレットのページの解析"
+         ],
+         [
+          "Learn/FeatureAnalyzer.cs",
+          "69",
+          "目印・出てくるコマンドレット・日付の記述・ハッシュ"
+         ],
+         [
+          "Model/Definitions.cs",
+          "150",
+          "FeatureDef / CmdletDef / ParamDef / Snapshot / SourceDef"
+         ],
+         [
+          "Model/Json.cs",
+          "62",
+          "JSON の書式と控えファイルの読み書き"
+         ],
+         [
+          "Sync/LearnFetcher.cs",
+          "282",
+          "取得元をたどって定義一式を取る (FetchOptions・FetchResult)"
+         ],
+         [
+          "Sync/SyncService.cs",
+          "98",
+          "取得 → 差分保存、控えの取込、初期取込"
+         ]
+        ],
+        "widths": [
+         "55mm",
+         "15mm",
+         "110mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "SpoCatalog.App・Cli・Tests",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ファイル",
+         "行数",
+         "役割"
+        ],
+        "rows": [
+         [
+          "App/Program.cs",
+          "124",
+          "起動引数・DB 準備・起動中の表示 (SplashForm)・主画面の起動"
+         ],
+         [
+          "App/MainForm.cs",
+          "131",
+          "主画面 (6 タブ・状態表示・画面間移動)"
+         ],
+         [
+          "App/AppState.cs",
+          "80",
+          "画面が共有する状態 (定義・把握状況・版・取得の読み込み)"
+         ],
+         [
+          "App/Navigator.cs",
+          "16",
+          "画面間移動のインターフェース"
+         ],
+         [
+          "App/Ui.cs",
+          "191",
+          "色・フォント・部品の作り方・並べ替え・メッセージ"
+         ],
+         [
+          "App/Screenshots.cs",
+          "104",
+          "--shots の撮影手順"
+         ],
+         [
+          "App/DemoBuilder.cs",
+          "103",
+          "撮影用デモ DB の作成"
+         ],
+         [
+          "App/Panels/HomePanel.cs",
+          "158",
+          "ホーム"
+         ],
+         [
+          "App/Panels/CatalogPanel.cs",
+          "482",
+          "機能カタログ"
+         ],
+         [
+          "App/Panels/CmdletPanel.cs",
+          "268",
+          "コマンドレット"
+         ],
+         [
+          "App/Panels/UpdatePanel.cs",
+          "399",
+          "定義の更新"
+         ],
+         [
+          "App/Panels/HistoryPanel.cs",
+          "203",
+          "更新履歴"
+         ],
+         [
+          "App/Panels/SettingsPanel.cs",
+          "167",
+          "取得元と設定"
+         ],
+         [
+          "App/Controls/DiffViewer.cs",
+          "110",
+          "欄ごとの前後表示"
+         ],
+         [
+          "App/Controls/ItemHistoryPanel.cs",
+          "35",
+          "項目の変更履歴"
+         ],
+         [
+          "App/Controls/NotePanel.cs",
+          "101",
+          "把握状況・メモ"
+         ],
+         [
+          "App/Dialogs/EditFeatureDialog.cs",
+          "94",
+          "定義を手で直す"
+         ],
+         [
+          "App/Dialogs/SmallDialogs.cs",
+          "139",
+          "前の値に戻す・取得ログ・取得元の追加/編集"
+         ],
+         [
+          "Cli/Program.cs",
+          "184",
+          "コマンドライン版"
+         ],
+         [
+          "Tests/ParserTests.cs",
+          "219",
+          "パーサー・目印・行の差分の試験"
+         ],
+         [
+          "Tests/DiffEngineTests.cs",
+          "189",
+          "差分計算の試験"
+         ],
+         [
+          "Tests/DbTests.cs",
+          "526",
+          "DB を使う流れの試験"
+         ],
+         [
+          "Tests/FakeLearn.cs",
+          "194",
+          "通信しない Learn と試験用ページ"
+         ],
+         [
+          "起動.cmd",
+          "11",
+          "発行 (必要時) と起動"
+         ]
+        ],
+        "widths": [
+         "55mm",
+         "15mm",
+         "110mm"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "列挙値一覧",
+   "appendix": true,
+   "sections": [
+    {
+     "title": "DB に保存する列挙値",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列",
+         "値 (表示名)"
+        ],
+        "rows": [
+         [
+          "DefinitionVersion.VersionKind",
+          "LearnSync (MS Learn から反映)・Seed (初期取込 (同梱の控え))・Import (控えファイルの取込)・ManualEdit (手動で編集)・Revert (履歴から戻した)"
+         ],
+         [
+          "UpdateRun.RunStatus",
+          "Fetching (取得中)・Review (差分の確認待ち)・NoChange (変化なし)・Applied (反映済み)・Discarded (破棄)・Superseded (破棄 (新しい取得あり))・Failed (失敗)・Cancelled (中断)"
+         ],
+         [
+          "StagedChange.ChangeType",
+          "Added (追加)・Changed (変更)・Removed (削除)・Restored (復活)・MetaOnly (付随情報のみ)・FetchFailed (取得失敗)"
+         ],
+         [
+          "ItemHistory.ChangeType",
+          "Added・Changed・Removed・Restored・ManualEdit (手動編集)・Revert (巻き戻し)"
+         ],
+         [
+          "*.ItemKind",
+          "Feature (機能)・Cmdlet (コマンドレット)"
+         ],
+         [
+          "AdminNote.NoteStatus",
+          "Unreviewed (未確認)・Reviewed (確認済み)・InUse (自社で利用中)・NotApplicable (対象外)"
+         ],
+         [
+          "AdminNote.Importance",
+          "High (高)・Normal (中)・Low (低)"
+         ],
+         [
+          "Source.Kind",
+          "Toc (目次 (toc.json))・Module (モジュール一覧)"
+         ]
+        ],
+        "widths": [
+         "50mm",
+         "130mm"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
